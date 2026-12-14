@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reklam & Elan Platforması | Reklam Saytı</title>
+
+  <!-- Google və Sosial Şəbəkələr üçün SEO Meta Teqləri -->
+  <meta name="description" content="Reklam, elan və xidmətlərin tanıtımı üçün çoxdilli, fərdiləşdirilə bilən veb platforma." />
+  <meta name="keywords" content="reklam saytı, elan platforması, reklam yerləşdirmək, xidmət tanıtımı" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:title" content="Reklam & Elan Platforması" />
+  <meta property="og:description" content="12 dil, 8 fon mövzusu, 16 şrift və 3 yazı ölçüsü dəstəyi ilə reklam platforması." />
+  <meta property="og:type" content="website" />
+
+  <!-- Google Search Console üçün təsdiq teqi (lazım olsa buraya yapışdır) -->
+  <!-- <meta name="google-site-verification" content="KODUNUZU_BURAYA_YAZIN" /> -->
+
+  <!-- Google Fonts: 16 fərqli şrift -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&family=Cormorant+Garamond:wght@500;600;700&family=Exo+2:wght@400;600;700&family=Fira+Sans:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&family=Inter:wght@400;600;700&family=Lora:wght@400;600;700&family=Merriweather:wght@400;700&family=Montserrat:wght@400;600;700&family=Nunito:wght@400;600;700&family=Open+Sans:wght@400;600;700&family=Oswald:wght@400;600&family=Playfair+Display:wght@500;700&family=Poppins:wght@400;600;700&family=Raleway:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Google-a saytın adını tanıtmaq üçün Schema (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Reklam & Elan Platforması",
+    "alternateName": "Reklam Saytı"
+  }
+  </script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-sky font-inter size-medium">
+
+  <!-- Üst Panel (Header) -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">AD</span>
+      <h1 data-i18n="siteTitle">Reklam & Elan Platforması</h1>
+    </div>
+
+    <button id="openSettingsBtn" class="settings-trigger" aria-label="Ayarlar">
+      <span class="gear-icon">⚙️</span>
+      <span data-i18n="settingsBtn">Ayarlar</span>
+    </button>
+  </header>
+
+  <!-- Əsas Məzmun -->
+  <main class="container">
+    <section class="preview-card">
+      <span class="status-pill" data-i18n="stepBadge">Addım 1: Dizayn və Ayarlar</span>
+      <h2 data-i18n="welcomeTitle">Xoş gəlmisiniz!</h2>
+      <p data-i18n="welcomeDesc">
+        Sağ yuxarı küncdəki "Ayarlar" düyməsinə klikləyərək saytın dilini, fon rəngini, şriftini və yazıların ölçüsünü canlı olaraq dəyişə bilərsiniz.
+      </p>
+      <div class="sample-tags">
+        <span class="tag" data-i18n="tag1">12 Dil Dəstəyi</span>
+        <span class="tag" data-i18n="tag2">8 Canlı Fon</span>
+        <span class="tag" data-i18n="tag3">16 Şrift Seçimi</span>
+        <span class="tag" data-i18n="tag4">3 Ölçü Rejimi</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Arxa plan qaraltması -->
+  <div id="overlay" class="overlay"></div>
+
+  <!-- Ayarlar Yan Paneli (Drawer) -->
+  <aside id="settingsDrawer" class="settings-drawer">
+    <div class="drawer-header">
+      <h3 data-i18n="settingsTitle">Görünüş və Dil Ayarları</h3>
+      <button id="closeSettingsBtn" class="close-btn" title="Bağla">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 1. Dil Seçimi (12 Dil) -->
+      <div class="setting-group">
+        <label for="languageSelect" data-i18n="langLabel">🌐 Dil seçimi (12 dil)</label>
+        <select id="languageSelect" class="custom-select">
+          <option value="az">🇦🇿 Azərbaycan dili</option>
+          <option value="tr">🇹🇷 Türkçe</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="ru">🇷🇺 Русский</option>
+          <option value="de">🇩🇪 Deutsch</option>
+          <option value="fr">🇫🇷 Français</option>
+          <option value="es">🇪🇸 Español</option>
+          <option value="it">🇮🇹 Italiano</option>
+          <option value="ar">🇸🇦 العربية</option>
+          <option value="uz">🇺🇿 Oʻzbekcha</option>
+          <option value="kk">🇰🇿 Қазақша</option>
+          <option value="ka">🇬🇪 ქართული</option>
+        </select>
+      </div>
+
+      <!-- 2. Fon Seçimi (8 İşıqlı və Canlı Mövzu) -->
+      <div class="setting-group">
+        <label data-i18n="bgLabel">🎨 Fon seçimi (8 tema)</label>
+        <div class="theme-grid" id="themeGrid">
+          <button type="button" class="theme-btn active" data-theme="theme-sky">
+            <span class="swatch" style="background: linear-gradient(135deg, #e0f2fe, #bae6fd);"></span>
+            <span data-i18n="themeSky">Səma Mavisi</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-mint">
+            <span class="swatch" style="background: linear-gradient(135deg, #dcfce7, #bbf7d0);"></span>
+            <span data-i18n="themeMint">Nanə Yaşılı</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-peach">
+            <span class="swatch" style="background: linear-gradient(135deg, #ffedd5, #fed7aa);"></span>
+            <span data-i18n="themePeach">Şaftalı İşığı</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-lavender">
+            <span class="swatch" style="background: linear-gradient(135deg, #f3e8ff, #e9d5ff);"></span>
+            <span data-i18n="themeLavender">Lavanda</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-sun">
+            <span class="swatch" style="background: linear-gradient(135deg, #fef9c3, #fde047);"></span>
+            <span data-i18n="themeSun">Günəş Sarısı</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-rose">
+            <span class="swatch" style="background: linear-gradient(135deg, #ffe4e6, #fecdd3);"></span>
+            <span data-i18n="themeRose">Qızılgül</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-sand">
+            <span class="swatch" style="background: linear-gradient(135deg, #fef3c7, #fde68a);"></span>
+            <span data-i18n="themeSand">Krem & Qum</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme="theme-snow">
+            <span class="swatch" style="background: linear-gradient(135deg, #ffffff, #f1f5f9);"></span>
+            <span data-i18n="themeSnow">Saf Ağ</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. Şrift Seçimi (16 Şrift) -->
+      <div class="setting-group">
+        <label for="fontSelect" data-i18n="fontLabel">🔤 Şrift seçimi (16 şrift)</label>
+        <select id="fontSelect" class="custom-select">
+          <option value="font-inter">Inter (Müasir & Təmiz)</option>
+          <option value="font-poppins">Poppins (Yumru & Rəngarəng)</option>
+          <option value="font-roboto">Roboto (Klassik Google)</option>
+          <option value="font-montserrat">Montserrat (Həndəsi)</option>
+          <option value="font-opensans">Open Sans (Oxunaqlı)</option>
+          <option value="font-nunito">Nunito (Yumşaq)</option>
+          <option value="font-raleway">Raleway (Zərif)</option>
+          <option value="font-ibm">IBM Plex Sans (Korporativ)</option>
+          <option value="font-fira">Fira Sans (Texniki)</option>
+          <option value="font-exo">Exo 2 (Dinamik)</option>
+          <option value="font-comfortaa">Comfortaa (Dekorativ)</option>
+          <option value="font-oswald">Oswald (Başlıq üslubu)</option>
+          <option value="font-lora">Lora (Klassik Serif)</option>
+          <option value="font-merriweather">Merriweather (Qəzet üslubu)</option>
+          <option value="font-playfair">Playfair Display (Lüks)</option>
+          <option value="font-cormorant">Cormorant Garamond (Zərif Serif)</option>
+        </select>
+      </div>
+
+      <!-- 4. Yazıların Ölçüsü (Kiçik, Orta, Böyük) -->
+      <div class="setting-group">
+        <label data-i18n="sizeLabel">🔠 Yazıların ölçüsü</label>
+        <div class="size-switcher">
+          <button type="button" class="size-btn" data-size="size-small" data-i18n="sizeSmall">Kiçik</button>
+          <button type="button" class="size-btn active" data-size="size-medium" data-i18n="sizeMedium">Orta</button>
+          <button type="button" class="size-btn" data-size="size-large" data-i18n="sizeLarge">Böyük</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button type="button" id="resetSettingsBtn" class="reset-btn" data-i18n="resetBtn">
+        ↺ İlkin ayarlara qaytar
+      </button>
+    </div>
+  </aside>
+
+  <script src="script.js"></script>
+</body>
+</html>
