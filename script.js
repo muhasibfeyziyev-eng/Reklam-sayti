@@ -593,8 +593,8 @@ const translations = {
     resetBtn: "↺ საწყისზე დაბრუნება",
     themeSky: "ცისფერი",
     themeMint: "პიტნისფერი",
-    themePeach: "ატმისფერი",
     themeLavender: "ლავანდა",
+    themePeach: "ატმისფერი",
     themeSun: "მზისფერი",
     themeRose: "ვარდისფერი",
     themeSand: "კრემისფერი",
@@ -605,11 +605,14 @@ const translations = {
 // ========== SUPABASE KONFİQURASİYASI ==========
 const SUPABASE_URL = "https://rgcfoxdzphivkoijvoqb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_PlM2Qkoeld-s-CQcw2awEg_Gplmz7Gr";
-const supabaseClient = window.supabase
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+const SITE_CANONICAL_URL = "https://muhasibfeyziyev-eng.github.io/Reklam-sayti/";
 
-// ========== YADDAŞ AÇARLARI VƏ İLKİN DƏYƏRLƏR ==========
+const supabaseClient =
+  typeof window !== "undefined" && window.supabase && typeof window.supabase.createClient === "function"
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+// ========== YADDAŞ AÇARLARI ==========
 const USERS_KEY = "adSiteUsersV2";
 const REMEMBERED_KEY = "adSiteRememberedAccountsV2";
 const CURRENT_USER_KEY = "adSiteActiveUserV2";
@@ -622,7 +625,14 @@ const META_KEY = "adSiteMetaV1";
 const DEFAULT_ADMIN_USERNAME = "admin";
 const DEFAULT_ADMIN_PLAIN_PASS = "Admin1234";
 const HASH_SALT = "_ReklamSaytiSalt2026";
-const SITE_CANONICAL_URL = "https://muhasibfeyziyev-eng.github.io/Reklam-sayti/";
+
+// ========== İLKİN AYARLAR VƏ META ==========
+const defaultSettings = {
+  lang: "az",
+  theme: "theme-sky",
+  font: "font-inter",
+  size: "size-medium"
+};
 
 const defaultSiteMeta = {
   viewerCount: 300,
@@ -639,157 +649,172 @@ const defaultSiteMeta = {
   ]
 };
 
+function safeParseJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+let currentSettings = { ...defaultSettings, ...(safeParseJSON(SETTINGS_KEY, {}) || {}) };
+let registeredUsers = safeParseJSON(USERS_KEY, []);
+let rememberedAccounts = safeParseJSON(REMEMBERED_KEY, []);
+let activeUser = safeParseJSON(CURRENT_USER_KEY, null);
+let adminConfig = safeParseJSON(ADMIN_CONFIG_KEY, null);
+let adsList = safeParseJSON(ADS_KEY, []);
+let adminLogs = safeParseJSON(LOGS_KEY, []);
+let siteMeta = { ...defaultSiteMeta, ...(safeParseJSON(META_KEY, {}) || {}) };
+if (!Array.isArray(siteMeta.vipPackages) || siteMeta.vipPackages.length === 0) {
+  siteMeta.vipPackages = [...defaultSiteMeta.vipPackages];
+}
+
+let failedAttempts = 0;
+let lockUntilTimestamp = 0;
+let lockTimerInterval = null;
+let viewerTimerInterval = null;
+let currentLiveViewers = Number(siteMeta.viewerCount) || 300;
+let selectedVipAdId = null;
+let selectedVipPackageId = siteMeta.vipPackages[0]?.id || "pkg_1";
+let currentAdImageData = "";
+
 // ========== DOM ELEMENTLƏRİ ==========
-const authModalOverlay = document.getElementById("authModalOverlay");
-const tabLoginBtn = document.getElementById("tabLoginBtn");
-const tabRegisterBtn = document.getElementById("tabRegisterBtn");
-const loginForm = document.getElementById("loginForm");
-const registerForm = document.getElementById("registerForm");
-const authMessage = document.getElementById("authMessage");
-const guestBrowseBtn = document.getElementById("guestBrowseBtn");
+const $ = (id) => document.getElementById(id);
 
-const savedAccountsBox = document.getElementById("savedAccountsBox");
-const savedAccountsList = document.getElementById("savedAccountsList");
+const authModalOverlay = $("authModalOverlay");
+const tabLoginBtn = $("tabLoginBtn");
+const tabRegisterBtn = $("tabRegisterBtn");
+const loginForm = $("loginForm");
+const registerForm = $("registerForm");
+const authMessage = $("authMessage");
+const guestBrowseBtn = $("guestBrowseBtn");
 
-const loginUsernameInput = document.getElementById("loginUsername");
-const loginPasswordInput = document.getElementById("loginPassword");
-const rememberMeCheck = document.getElementById("rememberMeCheck");
-const loginSubmitBtn = document.getElementById("loginSubmitBtn");
+const savedAccountsBox = $("savedAccountsBox");
+const savedAccountsList = $("savedAccountsList");
 
-const regUsernameInput = document.getElementById("regUsername");
-const regPasswordInput = document.getElementById("regPassword");
-const regRememberCheck = document.getElementById("regRememberCheck");
+const loginUsernameInput = $("loginUsername");
+const loginPasswordInput = $("loginPassword");
+const rememberMeCheck = $("rememberMeCheck");
+const loginSubmitBtn = $("loginSubmitBtn");
 
-const guestHeaderControls = document.getElementById("guestHeaderControls");
-const loggedUserControls = document.getElementById("loggedUserControls");
-const activeUsernameDisplay = document.getElementById("activeUsernameDisplay");
-const headerLoginBtn = document.getElementById("headerLoginBtn");
-const headerRegisterBtn = document.getElementById("headerRegisterBtn");
-const logoutBtn = document.getElementById("logoutBtn");
-const openPostAdBtn = document.getElementById("openPostAdBtn");
+const regUsernameInput = $("regUsername");
+const regPasswordInput = $("regPassword");
+const regRememberCheck = $("regRememberCheck");
 
-const viewerCountNum = document.getElementById("viewerCountNum");
-const syncStatusPill = document.getElementById("syncStatusPill");
-const userRoleBadge = document.getElementById("userRoleBadge");
-const roleDescriptionText = document.getElementById("roleDescriptionText");
+const guestHeaderControls = $("guestHeaderControls");
+const loggedUserControls = $("loggedUserControls");
+const activeUsernameDisplay = $("activeUsernameDisplay");
+const headerLoginBtn = $("headerLoginBtn");
+const headerRegisterBtn = $("headerRegisterBtn");
+const logoutBtn = $("logoutBtn");
 
-// Admin elementləri
-const openAdminPanelBtn = document.getElementById("openAdminPanelBtn");
-const closeAdminPanelBtn = document.getElementById("closeAdminPanelBtn");
-const adminDashboardSection = document.getElementById("adminDashboardSection");
-const adminActionFeedback = document.getElementById("adminActionFeedback");
-const statTotalAds = document.getElementById("statTotalAds");
-const statVipPendingAds = document.getElementById("statVipPendingAds");
-const statActiveVipAds = document.getElementById("statActiveVipAds");
-const statTotalUsers = document.getElementById("statTotalUsers");
-const statRememberedCount = document.getElementById("statRememberedCount");
-const statLockStatus = document.getElementById("statLockStatus");
+const openAdminPanelBtn = $("openAdminPanelBtn");
+const closeAdminPanelBtn = $("closeAdminPanelBtn");
+const adminDashboardSection = $("adminDashboardSection");
+const statTotalUsers = $("statTotalUsers");
+const statRememberedCount = $("statRememberedCount");
+const statLockStatus = $("statLockStatus");
+const adminUsersList = $("adminUsersList");
+const changeAdminPassForm = $("changeAdminPassForm");
+const newAdminPasswordInput = $("newAdminPasswordInput");
+const adminActionFeedback = $("adminActionFeedback");
+const adminUnlockBtn = $("adminUnlockBtn");
+const adminClearRememberedBtn = $("adminClearRememberedBtn");
+const adminResetAllUsersBtn = $("adminResetAllUsersBtn");
 
-const adminVipCardInfoInput = document.getElementById("adminVipCardInfoInput");
-const adminWaNotifyPhoneInput = document.getElementById("adminWaNotifyPhoneInput");
-const adminWaNotifyApiKeyInput = document.getElementById("adminWaNotifyApiKeyInput");
-const adminViewerCountInput = document.getElementById("adminViewerCountInput");
-const adminNormalPercentInput = document.getElementById("adminNormalPercentInput");
-const adminVipPercentInput = document.getElementById("adminVipPercentInput");
-const adminViewerFluctuateCheck = document.getElementById("adminViewerFluctuateCheck");
-const saveSiteMetaBtn = document.getElementById("saveSiteMetaBtn");
+const userRoleBadge = $("userRoleBadge");
+const roleDescriptionText = $("roleDescriptionText");
 
-const adminVipPackagesList = document.getElementById("adminVipPackagesList");
-const addVipPackageForm = document.getElementById("addVipPackageForm");
-const pkgDaysInput = document.getElementById("pkgDaysInput");
-const pkgPriceInput = document.getElementById("pkgPriceInput");
-const pkgCurrencySelect = document.getElementById("pkgCurrencySelect");
+const openSettingsBtn = $("openSettingsBtn");
+const closeSettingsBtn = $("closeSettingsBtn");
+const settingsDrawer = $("settingsDrawer");
+const overlay = $("overlay");
 
-const adminAdsFilterSelect = document.getElementById("adminAdsFilterSelect");
-const adminAdsList = document.getElementById("adminAdsList");
-const adminUsersList = document.getElementById("adminUsersList");
-const adminLogsList = document.getElementById("adminLogsList");
-const clearAdminLogsBtn = document.getElementById("clearAdminLogsBtn");
-
-const exportJsonBtn = document.getElementById("exportJsonBtn");
-const exportCsvBtn = document.getElementById("exportCsvBtn");
-const bulkImportFile = document.getElementById("bulkImportFile");
-const bulkImportTextarea = document.getElementById("bulkImportTextarea");
-const runBulkImportBtn = document.getElementById("runBulkImportBtn");
-
-const changeAdminPassForm = document.getElementById("changeAdminPassForm");
-const newAdminPasswordInput = document.getElementById("newAdminPasswordInput");
-const adminUnlockBtn = document.getElementById("adminUnlockBtn");
-const adminClearRememberedBtn = document.getElementById("adminClearRememberedBtn");
-const adminResetAllUsersBtn = document.getElementById("adminResetAllUsersBtn");
-
-// Filtr və Elanlar
-const searchInput = document.getElementById("searchInput");
-const categoryFilter = document.getElementById("categoryFilter");
-const cityFilter = document.getElementById("cityFilter");
-const minPriceInput = document.getElementById("minPriceInput");
-const maxPriceInput = document.getElementById("maxPriceInput");
-const sortSelect = document.getElementById("sortSelect");
-const onlyMyAdsWrapper = document.getElementById("onlyMyAdsWrapper");
-const onlyMyAdsCheck = document.getElementById("onlyMyAdsCheck");
-const clearFiltersBtn = document.getElementById("clearFiltersBtn");
-const adsGrid = document.getElementById("adsGrid");
-const adsCountText = document.getElementById("adsCountText");
-const emptyAdsState = document.getElementById("emptyAdsState");
-
-// Elan Formu Modalı
-const adFormModalOverlay = document.getElementById("adFormModalOverlay");
-const adFormModalTitle = document.getElementById("adFormModalTitle");
-const closeAdFormModalBtn = document.getElementById("closeAdFormModalBtn");
-const adForm = document.getElementById("adForm");
-const adEditId = document.getElementById("adEditId");
-const adTitleInput = document.getElementById("adTitleInput");
-const adCategoryInput = document.getElementById("adCategoryInput");
-const adCityInput = document.getElementById("adCityInput");
-const adPriceInput = document.getElementById("adPriceInput");
-const adCurrencyInput = document.getElementById("adCurrencyInput");
-const adPhoneInput = document.getElementById("adPhoneInput");
-const adDescInput = document.getElementById("adDescInput");
-const adImageFileInput = document.getElementById("adImageFileInput");
-const adImagePreviewWrap = document.getElementById("adImagePreviewWrap");
-const adImagePreview = document.getElementById("adImagePreview");
-const adRemoveImageBtn = document.getElementById("adRemoveImageBtn");
-const adSubmitBtn = document.getElementById("adSubmitBtn");
-
-// Elan Detalı Modalı
-const adDetailModalOverlay = document.getElementById("adDetailModalOverlay");
-const closeAdDetailBtn = document.getElementById("closeAdDetailBtn");
-const adDetailBody = document.getElementById("adDetailBody");
-
-// Real VIP Ödəniş Modalı
-const vipModalOverlay = document.getElementById("vipModalOverlay");
-const closeVipModalBtn = document.getElementById("closeVipModalBtn");
-const vipAdTitlePreview = document.getElementById("vipAdTitlePreview");
-const vipFormBody = document.getElementById("vipFormBody");
-const vipSuccessBox = document.getElementById("vipSuccessBox");
-const vipSuccessCloseBtn = document.getElementById("vipSuccessCloseBtn");
-const vipPackagesContainer = document.getElementById("vipPackagesContainer");
-const vipCardInfoBox = document.getElementById("vipCardInfoBox");
-const copyVipCardBtn = document.getElementById("copyVipCardBtn");
-const vipConfirmPaidBtn = document.getElementById("vipConfirmPaidBtn");
-
-// Ayarlar Paneli
-const openSettingsBtn = document.getElementById("openSettingsBtn");
-const closeSettingsBtn = document.getElementById("closeSettingsBtn");
-const settingsDrawer = document.getElementById("settingsDrawer");
-const overlay = document.getElementById("overlay");
-const languageSelect = document.getElementById("languageSelect");
-const fontSelect = document.getElementById("fontSelect");
+const languageSelect = $("languageSelect");
+const fontSelect = $("fontSelect");
 const themeButtons = document.querySelectorAll(".theme-btn");
 const sizeButtons = document.querySelectorAll(".size-btn");
-const resetSettingsBtn = document.getElementById("resetSettingsBtn");
+const resetSettingsBtn = $("resetSettingsBtn");
 
-// ========== GLOBAL VƏZİYYƏT ==========
-let currentLang = "az";
-let activeUser = null;
-let pendingAdImageData = "";
-let currentVipAdId = null;
-let selectedVipPackageId = null;
-let lockCountdownTimer = null;
+// Elan və filtr elementləri
+const liveViewerCount = $("liveViewerCount");
+const openAddAdBtn = $("openAddAdBtn");
+const searchInput = $("searchInput");
+const categoryFilter = $("categoryFilter");
+const cityFilter = $("cityFilter");
+const minPriceInput = $("minPriceInput");
+const maxPriceInput = $("maxPriceInput");
+const sortSelect = $("sortSelect");
+const onlyMyAdsCheck = $("onlyMyAdsCheck");
+const onlyMyAdsWrapper = $("onlyMyAdsWrapper");
+const clearFiltersBtn = $("clearFiltersBtn");
+const adsGrid = $("adsGrid");
+const adsCountBadge = $("adsCountBadge");
+const emptyAdsState = $("emptyAdsState");
 
-// ========== YARDIMÇI FUNKSİYALAR ==========
-function escapeHtml(str) {
-  return String(str || "")
+// Elan əlavə/redaktə modalı
+const adModalOverlay = $("adModalOverlay");
+const adModalTitle = $("adModalTitle");
+const closeAdModalBtn = $("closeAdModalBtn");
+const adForm = $("adForm");
+const adIdInput = $("adIdInput");
+const adTitleInput = $("adTitleInput");
+const adCategoryInput = $("adCategoryInput");
+const adPriceInput = $("adPriceInput");
+const adCurrencyInput = $("adCurrencyInput");
+const adCityInput = $("adCityInput");
+const adPhoneInput = $("adPhoneInput");
+const adDescInput = $("adDescInput");
+const adImageFileInput = $("adImageFileInput");
+const adImageUrlInput = $("adImageUrlInput");
+const adImagePreview = $("adImagePreview");
+const adImagePreviewBox = $("adImagePreviewBox");
+const adFormMessage = $("adFormMessage");
+const adSubmitBtn = $("adSubmitBtn");
+
+// Detal modalı
+const detailModalOverlay = $("detailModalOverlay");
+const closeDetailModalBtn = $("closeDetailModalBtn");
+const detailModalBody = $("detailModalBody");
+
+// VIP modalı
+const vipModalOverlay = $("vipModalOverlay");
+const closeVipModalBtn = $("closeVipModalBtn");
+const vipAdTitle = $("vipAdTitle");
+const vipPackagesList = $("vipPackagesList");
+const vipCardInfoDisplay = $("vipCardInfoDisplay");
+const copyVipCardBtn = $("copyVipCardBtn");
+const vipConfirmBtn = $("vipConfirmBtn");
+const vipPaymentContent = $("vipPaymentContent");
+const vipSuccessBox = $("vipSuccessBox");
+
+// Admin panel əlavə elementləri (5 tab)
+const adminTabButtons = document.querySelectorAll(".admin-tab-btn");
+const adminTabPanels = document.querySelectorAll(".admin-tab-panel");
+const adminAdsList = $("adminAdsList");
+const adminVipRequestsList = $("adminVipRequestsList");
+const vipCardInput = $("vipCardInput");
+const waNotifyPhoneInput = $("waNotifyPhoneInput");
+const waNotifyApiKeyInput = $("waNotifyApiKeyInput");
+const adminViewerCountInput = $("adminViewerCountInput");
+const adminNormalPercentInput = $("adminNormalPercentInput");
+const adminVipPercentInput = $("adminVipPercentInput");
+const adminViewerFluctuateCheck = $("adminViewerFluctuateCheck");
+const saveSiteMetaBtn = $("saveSiteMetaBtn");
+
+const bulkImportTextarea = $("bulkImportTextarea");
+const bulkImportFileInput = $("bulkImportFileInput");
+const bulkImportBtn = $("bulkImportBtn");
+const exportJsonBtn = $("exportJsonBtn");
+const exportCsvBtn = $("exportCsvBtn");
+
+const adminLogsList = $("adminLogsList");
+const clearLogsBtn = $("clearLogsBtn");
+
+// ========== KÖMƏKÇİ FUNKSİYALAR ==========
+function escapeHTML(str) {
+  return String(str ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -797,74 +822,113 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function getSafeJson(key, fallback) {
+function generateId(prefix = "ad") {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function formatDate(ts) {
+  if (!ts) return "";
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (e) {
-    return fallback;
+    return new Date(Number(ts)).toLocaleString("az-AZ", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  } catch {
+    return "";
   }
-}
-
-function setSafeJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
-    console.warn("LocalStorage yazıla bilmədi:", e);
-  }
-}
-
-async function sha256(text) {
-  const data = new TextEncoder().encode(text + HASH_SALT);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function getSiteMeta() {
-  const saved = getSafeJson(META_KEY, {});
-  return {
-    ...defaultSiteMeta,
-    ...saved,
-    vipPackages: Array.isArray(saved.vipPackages) && saved.vipPackages.length > 0
-      ? saved.vipPackages
-      : defaultSiteMeta.vipPackages
-  };
-}
-
-function getUsers() {
-  return getSafeJson(USERS_KEY, []);
-}
-
-function getAds() {
-  return getSafeJson(ADS_KEY, []);
-}
-
-function getLogs() {
-  return getSafeJson(LOGS_KEY, []);
 }
 
 function isAdVipActive(ad) {
-  return Boolean(ad && ad.vip && (!ad.vipUntil || ad.vipUntil > Date.now()));
+  if (!ad || !ad.vip) return false;
+  if (!ad.vipUntil) return true;
+  return Number(ad.vipUntil) > Date.now();
 }
 
-function getAdViewsCount(ad) {
-  const meta = getSiteMeta();
-  const baseViewers = Number(meta.viewerCount) || 300;
-  const pct = isAdVipActive(ad) ? (Number(meta.vipPercent) || 45) : (Number(meta.normalPercent) || 15);
-  const realClicks = Number(ad.realClicks) || 0;
-  return Math.max(1, Math.round((baseViewers * pct) / 100) + realClicks);
+function getDisplayedViews(ad) {
+  const realClicks = Number(ad?.realClicks) || 0;
+  const pct = isAdVipActive(ad)
+    ? Number(siteMeta.vipPercent ?? 45)
+    : Number(siteMeta.normalPercent ?? 15);
+  const base = Math.round((currentLiveViewers * Math.max(0, pct)) / 100);
+  return Math.max(1, base + realClicks);
 }
 
-function formatPrice(price, currency) {
-  const num = Number(price) || 0;
-  const symbols = { AZN: "₼", USD: "$", EUR: "€", TRY: "₺", RUB: "₽" };
-  return `${num.toLocaleString("az-AZ")} ${symbols[currency] || currency || "AZN"}`;
+async function addAdminLog(message) {
+  const entry = {
+    id: Date.now(),
+    message: String(message),
+    created_at: Date.now()
+  };
+  adminLogs.unshift(entry);
+  if (adminLogs.length > 200) adminLogs = adminLogs.slice(0, 200);
+  localStorage.setItem(LOGS_KEY, JSON.stringify(adminLogs));
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from("admin_logs").insert({
+        message: entry.message,
+        created_at: entry.created_at
+      });
+    } catch (err) {
+      console.warn("Log Supabase xətası:", err);
+    }
+  }
+  renderAdminLogs();
 }
 
-// ========== SUPABASE SİNXRONİZASİYA ==========
-function mapAdFromDb(row) {
+// ========== SHA-256 ŞİFRƏLƏMƏ ==========
+async function hashPassword(plainText) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(plainText + HASH_SALT);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function ensureAdminInitialized() {
+  if (!adminConfig) {
+    const defaultHash = await hashPassword(DEFAULT_ADMIN_PLAIN_PASS);
+    adminConfig = {
+      username: DEFAULT_ADMIN_USERNAME,
+      passwordHash: defaultHash
+    };
+    localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
+  }
+}
+
+function isCurrentUserAdmin() {
+  return Boolean(activeUser && activeUser.role === "admin");
+}
+
+// ========== SUPABASE SİNXRONİZASİYASI ==========
+function mapAdToRow(ad) {
+  return {
+    id: ad.id,
+    title: ad.title,
+    category: ad.category || "Digər",
+    price: Number(ad.price) || 0,
+    currency: ad.currency || "AZN",
+    description: ad.description || "",
+    phone: ad.phone || "",
+    city: ad.city || "Bakı",
+    image_url: ad.imageUrl || "",
+    owner: ad.owner || "qonaq",
+    approved: Boolean(ad.approved),
+    vip: Boolean(ad.vip),
+    vip_until: ad.vipUntil ? Number(ad.vipUntil) : null,
+    vip_pending: Boolean(ad.vipPending),
+    vip_pending_days: ad.vipPendingDays ? Number(ad.vipPendingDays) : null,
+    vip_pending_price: ad.vipPendingPrice ? Number(ad.vipPendingPrice) : null,
+    real_clicks: Number(ad.realClicks) || 0,
+    is_demo: Boolean(ad.isDemo),
+    created_at: Number(ad.createdAt) || Date.now()
+  };
+}
+
+function mapRowToAd(row) {
   return {
     id: row.id,
     title: row.title || "",
@@ -873,10 +937,10 @@ function mapAdFromDb(row) {
     currency: row.currency || "AZN",
     description: row.description || "",
     phone: row.phone || "",
-    city: row.city || "",
+    city: row.city || "Bakı",
     imageUrl: row.image_url || "",
-    owner: row.owner || "admin",
-    approved: row.approved !== false,
+    owner: row.owner || "",
+    approved: Boolean(row.approved),
     vip: Boolean(row.vip),
     vipUntil: row.vip_until ? Number(row.vip_until) : null,
     vipPending: Boolean(row.vip_pending),
@@ -888,28 +952,65 @@ function mapAdFromDb(row) {
   };
 }
 
-function mapAdToDb(ad) {
-  return {
-    id: ad.id,
-    title: ad.title,
-    category: ad.category,
-    price: Number(ad.price) || 0,
-    currency: ad.currency || "AZN",
-    description: ad.description,
-    phone: ad.phone,
-    city: ad.city,
-    image_url: ad.imageUrl || "",
-    owner: ad.owner,
-    approved: ad.approved !== false,
-    vip: Boolean(ad.vip),
-    vip_until: ad.vipUntil || null,
-    vip_pending: Boolean(ad.vipPending),
-    vip_pending_days: ad.vipPendingDays || null,
-    vip_pending_price: ad.vipPendingPrice || null,
-    real_clicks: Number(ad.realClicks) || 0,
-    is_demo: Boolean(ad.isDemo),
-    created_at: Number(ad.createdAt) || Date.now()
-  };
+async function upsertAdToSupabase(ad) {
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from("ads").upsert(mapAdToRow(ad), { onConflict: "id" });
+  } catch (err) {
+    console.warn("Elan Supabase-ə yazıla bilmədi:", err);
+  }
+}
+
+async function deleteAdFromSupabase(adId) {
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from("ads").delete().eq("id", adId);
+  } catch (err) {
+    console.warn("Elan Supabase-dən silinə bilmədi:", err);
+  }
+}
+
+async function upsertUserToSupabase(user) {
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from("site_users").upsert(
+      {
+        username: user.username,
+        password_hash: user.passwordHash,
+        role: user.role || "member",
+        blocked: Boolean(user.blocked),
+        created_at: Number(user.createdAt) || Date.now()
+      },
+      { onConflict: "username" }
+    );
+  } catch (err) {
+    console.warn("İstifadəçi Supabase-ə yazıla bilmədi:", err);
+  }
+}
+
+async function deleteUserFromSupabase(username) {
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from("site_users").delete().eq("username", username);
+  } catch (err) {
+    console.warn("İstifadəçi Supabase-dən silinə bilmədi:", err);
+  }
+}
+
+async function saveSiteMetaToSupabase() {
+  localStorage.setItem(META_KEY, JSON.stringify(siteMeta));
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from("site_meta").upsert(
+      {
+        id: "main",
+        data: siteMeta
+      },
+      { onConflict: "id" }
+    );
+  } catch (err) {
+    console.warn("Site meta Supabase-ə yazıla bilmədi:", err);
+  }
 }
 
 async function syncFromSupabase() {
@@ -917,258 +1018,343 @@ async function syncFromSupabase() {
   try {
     const [adsRes, usersRes, metaRes, logsRes] = await Promise.all([
       supabaseClient.from("ads").select("*").order("created_at", { ascending: false }),
-      supabaseClient.from("site_users").select("*"),
+      supabaseClient.from("site_users").select("*").order("created_at", { ascending: false }),
       supabaseClient.from("site_meta").select("*").eq("id", "main").maybeSingle(),
-      supabaseClient.from("admin_logs").select("*").order("created_at", { ascending: false }).limit(80)
+      supabaseClient.from("admin_logs").select("*").order("created_at", { ascending: false }).limit(100)
     ]);
 
-    if (!adsRes.error && Array.isArray(adsRes.data)) {
-      setSafeJson(ADS_KEY, adsRes.data.map(mapAdFromDb));
+    if (adsRes && Array.isArray(adsRes.data)) {
+      adsList = adsRes.data.map(mapRowToAd);
+      localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
     }
-    if (!usersRes.error && Array.isArray(usersRes.data)) {
-      const mappedUsers = usersRes.data.map((u) => ({
-        username: u.username,
-        passwordHash: u.password_hash,
-        role: u.role || "user",
-        blocked: Boolean(u.blocked),
-        createdAt: Number(u.created_at) || Date.now()
-      }));
-      setSafeJson(USERS_KEY, mappedUsers);
+
+    if (usersRes && Array.isArray(usersRes.data)) {
+      registeredUsers = usersRes.data
+        .filter((u) => u.role !== "admin")
+        .map((u) => ({
+          username: u.username,
+          passwordHash: u.password_hash,
+          role: u.role || "member",
+          blocked: Boolean(u.blocked),
+          createdAt: Number(u.created_at) || Date.now()
+        }));
+      localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers));
+
+      const remoteAdmin = usersRes.data.find(
+        (u) => u.role === "admin" || u.username.toLowerCase() === DEFAULT_ADMIN_USERNAME
+      );
+      if (remoteAdmin) {
+        adminConfig = {
+          username: remoteAdmin.username,
+          passwordHash: remoteAdmin.password_hash
+        };
+        localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
+      }
     }
-    if (!metaRes.error && metaRes.data && metaRes.data.data) {
-      setSafeJson(META_KEY, { ...defaultSiteMeta, ...metaRes.data.data });
+
+    if (metaRes && metaRes.data && metaRes.data.data) {
+      siteMeta = { ...defaultSiteMeta, ...metaRes.data.data };
+      if (!Array.isArray(siteMeta.vipPackages) || siteMeta.vipPackages.length === 0) {
+        siteMeta.vipPackages = [...defaultSiteMeta.vipPackages];
+      }
+      currentLiveViewers = Number(siteMeta.viewerCount) || 300;
+      localStorage.setItem(META_KEY, JSON.stringify(siteMeta));
     }
-    if (!logsRes.error && Array.isArray(logsRes.data)) {
-      const mappedLogs = logsRes.data.map((l) => ({
+
+    if (logsRes && Array.isArray(logsRes.data)) {
+      adminLogs = logsRes.data.map((l) => ({
         id: l.id,
         message: l.message,
-        createdAt: Number(l.created_at) || Date.now()
+        created_at: Number(l.created_at) || Date.now()
       }));
-      setSafeJson(LOGS_KEY, mappedLogs);
-    }
-    if (syncStatusPill) {
-      syncStatusPill.textContent = "☁️ Bulud Sinxronizasiyası Aktiv";
+      localStorage.setItem(LOGS_KEY, JSON.stringify(adminLogs));
     }
   } catch (err) {
     console.warn("Supabase sinxronizasiya xətası:", err);
-    if (syncStatusPill) {
-      syncStatusPill.textContent = "⚠️ Oflayn Rejim (Yerli Keş)";
-    }
   }
 }
 
-async function upsertAdToSupabase(ad) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.from("ads").upsert(mapAdToDb(ad));
-  if (error) console.error("Elan Supabase-ə yazıla bilmədi:", error);
-}
-
-async function deleteAdFromSupabase(adId) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.from("ads").delete().eq("id", adId);
-  if (error) console.error("Elan Supabase-dən silinə bilmədi:", error);
-}
-
-async function upsertUserToSupabase(user) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.from("site_users").upsert({
-    username: user.username,
-    password_hash: user.passwordHash,
-    role: user.role || "user",
-    blocked: Boolean(user.blocked),
-    created_at: user.createdAt || Date.now()
+// ========== PAROL GÖSTƏR / GİZLƏT ==========
+document.querySelectorAll(".toggle-pass").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const targetInput = $(btn.dataset.target);
+    if (!targetInput) return;
+    targetInput.type = targetInput.type === "password" ? "text" : "password";
   });
-  if (error) console.error("İstifadəçi Supabase-ə yazıla bilmədi:", error);
-}
+});
 
-async function deleteUserFromSupabase(username) {
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.from("site_users").delete().eq("username", username);
-  if (error) console.error("İstifadəçi silinə bilmədi:", error);
-}
-
-async function saveMetaToSupabase(meta) {
-  setSafeJson(META_KEY, meta);
-  if (!supabaseClient) return;
-  const { error } = await supabaseClient.from("site_meta").upsert({
-    id: "main",
-    data: meta
-  });
-  if (error) console.error("Meta məlumat yazıla bilmədi:", error);
-}
-
-async function appendAdminLog(message) {
-  const logs = getLogs();
-  const entry = { message, createdAt: Date.now() };
-  logs.unshift(entry);
-  setSafeJson(LOGS_KEY, logs.slice(0, 80));
-  if (supabaseClient) {
-    await supabaseClient.from("admin_logs").insert({
-      message: entry.message,
-      created_at: entry.createdAt
-    });
-  }
-  renderAdminLogs();
-}
-
-function sendAutoWhatsAppAlert(ad, pkg) {
-  const meta = getSiteMeta();
-  const phone = (meta.waNotifyPhone || "").replace(/\D/g, "");
-  const apiKey = (meta.waNotifyApiKey || "").trim();
-  if (!phone || !apiKey) return;
-
-  const text = encodeURIComponent(
-    `🔔 Yeni VIP Ödəniş Sorğusu!\n` +
-    `Elan: ${ad.title}\n` +
-    `Paket: ${pkg.days} gün (${pkg.price} ${pkg.currency || "AZN"})\n` +
-    `İstifadəçi: ${ad.owner}\n` +
-    `Admin Panelə daxil olub təsdiqləyə bilərsiniz.`
-  );
-  const url = `https://api.callmebot.com/whatsapp.php?phone=${phone}&text=${text}&apikey=${encodeURIComponent(apiKey)}`;
-  fetch(url, { mode: "no-cors" }).catch(() => {});
-}
-
-// ========== ADMİN KONFİQURASİYA & TƏHLÜKƏSİZLİK ==========
-async function ensureDefaultAdmin() {
-  let users = getUsers();
-  const hasAdmin = users.some((u) => u.username.toLowerCase() === DEFAULT_ADMIN_USERNAME);
-  if (!hasAdmin) {
-    const hash = await sha256(DEFAULT_ADMIN_PLAIN_PASS);
-    const adminUser = {
-      username: DEFAULT_ADMIN_USERNAME,
-      passwordHash: hash,
-      role: "admin",
-      blocked: false,
-      createdAt: Date.now()
-    };
-    users.push(adminUser);
-    setSafeJson(USERS_KEY, users);
-    await upsertUserToSupabase(adminUser);
-  }
-}
-
-function getAdminConfig() {
-  return getSafeJson(ADMIN_CONFIG_KEY, { failedAttempts: 0, lockUntil: 0 });
-}
-
-function saveAdminConfig(cfg) {
-  setSafeJson(ADMIN_CONFIG_KEY, cfg);
-}
-
-function showAuthMsg(text, type = "error") {
+// ========== AUTH MODAL ==========
+function showAuthMessage(text, type = "error") {
+  if (!authMessage) return;
   authMessage.textContent = text;
   authMessage.className = `auth-message ${type}`;
 }
 
-function clearAuthMsg() {
+function clearAuthMessage() {
+  if (!authMessage) return;
   authMessage.textContent = "";
   authMessage.className = "auth-message hidden";
 }
 
-function checkLoginLockout() {
-  const cfg = getAdminConfig();
-  const now = Date.now();
-  if (cfg.lockUntil && cfg.lockUntil > now) {
-    const remaining = Math.ceil((cfg.lockUntil - now) / 1000);
-    const dict = translations[currentLang] || translations.az;
-    showAuthMsg(`${dict.errLocked}${remaining}`, "error");
-    loginSubmitBtn.disabled = true;
-    if (!lockCountdownTimer) {
-      lockCountdownTimer = setInterval(() => {
-        const left = Math.ceil((getAdminConfig().lockUntil - Date.now()) / 1000);
-        if (left <= 0) {
-          clearInterval(lockCountdownTimer);
-          lockCountdownTimer = null;
-          loginSubmitBtn.disabled = false;
-          clearAuthMsg();
-          saveAdminConfig({ failedAttempts: 0, lockUntil: 0 });
-        } else {
-          showAuthMsg(`${(translations[currentLang] || translations.az).errLocked}${left}`, "error");
-        }
-      }, 1000);
-    }
-    return true;
+function switchAuthTab(mode) {
+  clearAuthMessage();
+  if (mode === "login") {
+    tabLoginBtn?.classList.add("active");
+    tabRegisterBtn?.classList.remove("active");
+    loginForm?.classList.remove("hidden");
+    registerForm?.classList.add("hidden");
+    renderRememberedAccounts();
+  } else {
+    tabRegisterBtn?.classList.add("active");
+    tabLoginBtn?.classList.remove("active");
+    registerForm?.classList.remove("hidden");
+    loginForm?.classList.add("hidden");
   }
-  loginSubmitBtn.disabled = false;
-  return false;
 }
 
-// ========== İSTİFADƏÇİ SESSİYASI VƏ UI ==========
-function openAuthModal(tab = "login") {
-  clearAuthMsg();
-  if (tab === "register") {
-    tabRegisterBtn.classList.add("active");
-    tabLoginBtn.classList.remove("active");
-    registerForm.classList.remove("hidden");
-    loginForm.classList.add("hidden");
-  } else {
-    tabLoginBtn.classList.add("active");
-    tabRegisterBtn.classList.remove("active");
-    loginForm.classList.remove("hidden");
-    registerForm.classList.add("hidden");
-  }
-  renderRememberedAccounts();
-  checkLoginLockout();
-  authModalOverlay.classList.add("active");
+tabLoginBtn?.addEventListener("click", () => switchAuthTab("login"));
+tabRegisterBtn?.addEventListener("click", () => switchAuthTab("register"));
+
+function openAuthModal(mode = "login") {
+  switchAuthTab(mode);
+  authModalOverlay?.classList.add("active");
 }
 
 function closeAuthModal() {
-  authModalOverlay.classList.remove("active");
+  authModalOverlay?.classList.remove("active");
+}
+
+headerLoginBtn?.addEventListener("click", () => openAuthModal("login"));
+headerRegisterBtn?.addEventListener("click", () => openAuthModal("register"));
+
+// ========== MƏNİ XATIRLA SİYAHISI ==========
+function saveToRemembered(username, passwordHash, role = "member") {
+  const existsIndex = rememberedAccounts.findIndex(
+    (acc) => acc.username.toLowerCase() === username.toLowerCase()
+  );
+  if (existsIndex !== -1) {
+    rememberedAccounts.splice(existsIndex, 1);
+  }
+  rememberedAccounts.unshift({ username, passwordHash, role });
+  localStorage.setItem(REMEMBERED_KEY, JSON.stringify(rememberedAccounts));
 }
 
 function renderRememberedAccounts() {
-  const list = getSafeJson(REMEMBERED_KEY, []);
-  if (!list.length) {
+  if (!savedAccountsList || !savedAccountsBox) return;
+  savedAccountsList.innerHTML = "";
+  if (rememberedAccounts.length === 0) {
     savedAccountsBox.classList.add("hidden");
-    savedAccountsList.innerHTML = "";
     return;
   }
+
   savedAccountsBox.classList.remove("hidden");
-  savedAccountsList.innerHTML = list
-    .map(
-      (acc) => `
-      <div class="saved-account-item">
-        <button type="button" class="saved-fill-btn" data-user="${escapeHtml(acc.username)}">
-          👤 ${escapeHtml(acc.username)}
-        </button>
-        <button type="button" class="saved-remove-btn" data-remove="${escapeHtml(acc.username)}" title="Sil">✕</button>
-      </div>`
-    )
-    .join("");
+  rememberedAccounts.forEach((acc, index) => {
+    const item = document.createElement("div");
+    item.className = "saved-account-item";
+
+    const fillBtn = document.createElement("button");
+    fillBtn.type = "button";
+    fillBtn.className = "saved-fill-btn";
+    fillBtn.textContent = acc.role === "admin" ? `🛡️ ${acc.username} (Admin)` : `👤 ${acc.username}`;
+    fillBtn.addEventListener("click", async () => {
+      await ensureAdminInitialized();
+      if (acc.role === "admin" && adminConfig && acc.passwordHash === adminConfig.passwordHash) {
+        completeLogin(acc.username, "admin");
+        return;
+      }
+      loginWithHash(acc.username, acc.passwordHash, false);
+    });
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "saved-remove-btn";
+    removeBtn.textContent = "✕";
+    removeBtn.title = "Yaddaşdan sil";
+    removeBtn.addEventListener("click", () => {
+      rememberedAccounts.splice(index, 1);
+      localStorage.setItem(REMEMBERED_KEY, JSON.stringify(rememberedAccounts));
+      renderRememberedAccounts();
+    });
+
+    item.appendChild(fillBtn);
+    item.appendChild(removeBtn);
+    savedAccountsList.appendChild(item);
+  });
 }
 
-function updateAuthUI() {
-  const dict = translations[currentLang] || translations.az;
-  if (activeUser) {
-    guestHeaderControls.classList.add("hidden");
-    loggedUserControls.classList.remove("hidden");
-    activeUsernameDisplay.textContent = activeUser.username;
-    onlyMyAdsWrapper.classList.remove("hidden");
+// ========== KİLİDLƏNMƏ SAYĞACI ==========
+function startLockCountdown() {
+  if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+  if (lockTimerInterval) clearInterval(lockTimerInterval);
+  updateAdminPanelData();
 
-    if (activeUser.role === "admin") {
-      openAdminPanelBtn.classList.remove("hidden");
-      userRoleBadge.textContent = dict.adminModeBadge;
-      roleDescriptionText.textContent = dict.adminRoleDesc;
+  lockTimerInterval = setInterval(() => {
+    const dict = translations[currentSettings.lang] || translations.az;
+    const remainingSec = Math.ceil((lockUntilTimestamp - Date.now()) / 1000);
+    if (remainingSec <= 0) {
+      clearInterval(lockTimerInterval);
+      if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+      failedAttempts = 0;
+      clearAuthMessage();
+      updateAdminPanelData();
     } else {
-      openAdminPanelBtn.classList.add("hidden");
-      adminDashboardSection.classList.add("hidden");
-      userRoleBadge.textContent = dict.memberModeBadge;
-      roleDescriptionText.textContent = dict.memberRoleDesc;
+      showAuthMessage(`${dict.errLocked}${remainingSec}`, "error");
+      updateAdminPanelData();
     }
-  } else {
-    guestHeaderControls.classList.remove("hidden");
-    loggedUserControls.classList.add("hidden");
-    openAdminPanelBtn.classList.add("hidden");
-    adminDashboardSection.classList.add("hidden");
-    onlyMyAdsWrapper.classList.add("hidden");
-    onlyMyAdsCheck.checked = false;
-    userRoleBadge.textContent = dict.guestModeBadge;
-    roleDescriptionText.textContent = dict.guestRoleDesc;
-  }
-  renderAds();
+  }, 500);
 }
 
-// ========== ŞƏKİL SIXIŞDIRMA (<canvas>) ==========
+// ========== QEYDİYYAT MƏNTİQİ ==========
+registerForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await ensureAdminInitialized();
+  const dict = translations[currentSettings.lang] || translations.az;
+
+  const username = regUsernameInput?.value.trim() || "";
+  const password = regPasswordInput?.value.trim() || "";
+
+  if (!username || !password) {
+    showAuthMessage(dict.errEmpty, "error");
+    return;
+  }
+
+  if (username.length < 3 || password.length < 4) {
+    showAuthMessage(dict.errShortFields, "error");
+    return;
+  }
+
+  const isAdminName = adminConfig && username.toLowerCase() === adminConfig.username.toLowerCase();
+  const usernameExists = registeredUsers.some(
+    (u) => u.username.toLowerCase() === username.toLowerCase()
+  );
+
+  if (isAdminName || usernameExists) {
+    showAuthMessage(dict.errUsernameTaken, "error");
+    return;
+  }
+
+  const passwordHash = await hashPassword(password);
+  const newUser = {
+    username,
+    passwordHash,
+    role: "member",
+    blocked: false,
+    createdAt: Date.now()
+  };
+  registeredUsers.push(newUser);
+  localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers));
+  await upsertUserToSupabase(newUser);
+  await addAdminLog(`Yeni istifadəçi qeydiyyatdan keçdi: ${username}`);
+
+  if (regRememberCheck?.checked) {
+    saveToRemembered(username, passwordHash, "member");
+  }
+
+  if (regUsernameInput) regUsernameInput.value = "";
+  if (regPasswordInput) regPasswordInput.value = "";
+  completeLogin(username, "member");
+});
+
+// ========== DAXİL OL MƏNTİQİ ==========
+function completeLogin(username, role) {
+  failedAttempts = 0;
+  activeUser = { username, role };
+  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(activeUser));
+  if (loginUsernameInput) loginUsernameInput.value = "";
+  if (loginPasswordInput) loginPasswordInput.value = "";
+  if (role === "admin") {
+    adminDashboardSection?.classList.remove("hidden");
+  } else {
+    adminDashboardSection?.classList.add("hidden");
+  }
+  updateAuthUI();
+  renderAds();
+  closeAuthModal();
+}
+
+function loginWithHash(username, passwordHash, shouldRemember = false) {
+  const dict = translations[currentSettings.lang] || translations.az;
+
+  if (Date.now() < lockUntilTimestamp) {
+    startLockCountdown();
+    return;
+  }
+
+  if (
+    adminConfig &&
+    username.toLowerCase() === adminConfig.username.toLowerCase() &&
+    passwordHash === adminConfig.passwordHash
+  ) {
+    if (shouldRemember) {
+      saveToRemembered(adminConfig.username, passwordHash, "admin");
+    }
+    completeLogin(adminConfig.username, "admin");
+    return;
+  }
+
+  const foundUser = registeredUsers.find(
+    (u) => u.username.toLowerCase() === username.toLowerCase() && u.passwordHash === passwordHash
+  );
+
+  if (!foundUser) {
+    failedAttempts++;
+    if (failedAttempts >= 5) {
+      lockUntilTimestamp = Date.now() + 30000;
+      startLockCountdown();
+    } else {
+      showAuthMessage(dict.errInvalidLogin, "error");
+    }
+    return;
+  }
+
+  if (foundUser.blocked) {
+    showAuthMessage("Bu hesab admin tərəfindən bloklanıb.", "error");
+    return;
+  }
+
+  if (shouldRemember) {
+    saveToRemembered(foundUser.username, foundUser.passwordHash, "member");
+  }
+  completeLogin(foundUser.username, "member");
+}
+
+loginForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await ensureAdminInitialized();
+  const dict = translations[currentSettings.lang] || translations.az;
+
+  const username = loginUsernameInput?.value.trim() || "";
+  const password = loginPasswordInput?.value.trim() || "";
+
+  if (!username || !password) {
+    showAuthMessage(dict.errEmpty, "error");
+    return;
+  }
+
+  const passwordHash = await hashPassword(password);
+  loginWithHash(username, passwordHash, Boolean(rememberMeCheck?.checked));
+});
+
+guestBrowseBtn?.addEventListener("click", () => {
+  activeUser = null;
+  localStorage.removeItem(CURRENT_USER_KEY);
+  adminDashboardSection?.classList.add("hidden");
+  updateAuthUI();
+  renderAds();
+  closeAuthModal();
+});
+
+logoutBtn?.addEventListener("click", () => {
+  activeUser = null;
+  localStorage.removeItem(CURRENT_USER_KEY);
+  adminDashboardSection?.classList.add("hidden");
+  if (onlyMyAdsCheck) onlyMyAdsCheck.checked = false;
+  updateAuthUI();
+  renderAds();
+  openAuthModal("login");
+});
+
+// ========== ŞƏKİL SIXILMA (CANVAS) ==========
 function compressImageFile(file, maxWidth = 900, quality = 0.76) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1186,6 +1372,7 @@ function compressImageFile(file, maxWidth = 900, quality = 0.76) {
         canvas.height = h;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
+
         let dataUrl = canvas.toDataURL("image/webp", quality);
         if (!dataUrl.startsWith("data:image/webp")) {
           dataUrl = canvas.toDataURL("image/jpeg", quality);
@@ -1200,634 +1387,156 @@ function compressImageFile(file, maxWidth = 900, quality = 0.76) {
   });
 }
 
-// ========== ELANLARIN GÖSTƏRİLMƏSİ VƏ FİLTRLƏNMƏSİ ==========
-function getFilteredAds() {
-  const q = (searchInput.value || "").trim().toLowerCase();
-  const cat = categoryFilter.value;
-  const cityQ = (cityFilter.value || "").trim().toLowerCase();
-  const minP = minPriceInput.value !== "" ? Number(minPriceInput.value) : null;
-  const maxP = maxPriceInput.value !== "" ? Number(maxPriceInput.value) : null;
-  const onlyMine = onlyMyAdsCheck.checked && activeUser;
-  const isAdmin = activeUser && activeUser.role === "admin";
-
-  let list = getAds().filter((ad) => {
-    const isOwner = activeUser && ad.owner === activeUser.username;
-    if (!ad.approved && !isAdmin && !isOwner) return false;
-    if (onlyMine && !isOwner) return false;
-    if (cat !== "all" && ad.category !== cat) return false;
-    if (cityQ && !(ad.city || "").toLowerCase().includes(cityQ)) return false;
-    if (minP !== null && Number(ad.price) < minP) return false;
-    if (maxP !== null && Number(ad.price) > maxP) return false;
-    if (q) {
-      const hay = `${ad.title} ${ad.description} ${ad.city} ${ad.category}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const sortMode = sortSelect.value;
-  list.sort((a, b) => {
-    if (sortMode === "vip_newest") {
-      const vipDiff = Number(isAdVipActive(b)) - Number(isAdVipActive(a));
-      if (vipDiff !== 0) return vipDiff;
-      return b.createdAt - a.createdAt;
-    }
-    if (sortMode === "newest") return b.createdAt - a.createdAt;
-    if (sortMode === "price_asc") return Number(a.price) - Number(b.price);
-    if (sortMode === "price_desc") return Number(b.price) - Number(a.price);
-    return b.createdAt - a.createdAt;
-  });
-
-  return list;
-}
-
-function renderAds() {
-  const list = getFilteredAds();
-  adsCountText.textContent = `${list.length} elan`;
-
-  if (!list.length) {
-    adsGrid.innerHTML = "";
-    emptyAdsState.classList.remove("hidden");
-    return;
-  }
-  emptyAdsState.classList.add("hidden");
-
-  adsGrid.innerHTML = list
-    .map((ad) => {
-      const vipActive = isAdVipActive(ad);
-      const isOwner = activeUser && ad.owner === activeUser.username;
-      const isAdmin = activeUser && activeUser.role === "admin";
-      const views = getAdViewsCount(ad);
-      const shareText = encodeURIComponent(`${ad.title} - ${formatPrice(ad.price, ad.currency)}\n${SITE_CANONICAL_URL}#elan=${ad.id}`);
-      const waShareUrl = `https://wa.me/?text=${shareText}`;
-
-      return `
-      <article class="ad-card ${vipActive ? "is-vip" : ""}" data-ad-id="${escapeHtml(ad.id)}">
-        <div class="ad-card-img-wrap">
-          ${ad.imageUrl ? `<img src="${escapeHtml(ad.imageUrl)}" alt="${escapeHtml(ad.title)}" loading="lazy" />` : `<div class="ad-no-img">📷</div>`}
-          <div class="ad-badges-top">
-            ${vipActive ? `<span class="badge-vip">💎 VIP</span>` : ""}
-            ${ad.vipPending && !vipActive ? `<span class="badge-pending-vip">⏳ VIP Təsdiq Gözləyir</span>` : ""}
-            ${!ad.approved ? `<span class="badge-pending-ad">🕒 Təsdiq Gözləyir</span>` : ""}
-          </div>
-        </div>
-        <div class="ad-card-body">
-          <div class="ad-price">${formatPrice(ad.price, ad.currency)}</div>
-          <h4 class="ad-title">${escapeHtml(ad.title)}</h4>
-          <div class="ad-meta">
-            <span>📍 ${escapeHtml(ad.city || "Bakı")}</span>
-            <span>👁️ ${views}</span>
-          </div>
-        </div>
-        <div class="ad-card-actions" onclick="event.stopPropagation()">
-          <a href="${waShareUrl}" target="_blank" rel="noopener" class="card-btn wa-btn">📲 Paylaş</a>
-          ${isOwner && !vipActive ? `<button type="button" class="card-btn vip-btn" data-vip-ad="${escapeHtml(ad.id)}">💎 VIP et</button>` : ""}
-          ${isOwner ? `<button type="button" class="card-btn" data-edit-ad="${escapeHtml(ad.id)}">✏️ Düzəlt</button>` : ""}
-          ${isOwner || isAdmin ? `<button type="button" class="card-btn danger-btn" data-del-ad="${escapeHtml(ad.id)}">🗑️</button>` : ""}
-        </div>
-      </article>`;
-    })
-    .join("");
-}
-
-// ========== ELAN DETAL MODALI & SEO ==========
-async function openAdDetail(adId, updateHash = true) {
-  const ads = getAds();
-  const idx = ads.findIndex((a) => a.id === adId);
-  if (idx === -1) return;
-
-  const ad = ads[idx];
-  ad.realClicks = (Number(ad.realClicks) || 0) + 1;
-  ads[idx] = ad;
-  setSafeJson(ADS_KEY, ads);
-  upsertAdToSupabase(ad);
-
-  if (updateHash) {
-    history.replaceState(null, "", `#elan=${encodeURIComponent(ad.id)}`);
-  }
-  document.title = `${ad.title} | Reklam & Elan Platforması`;
-
-  const vipActive = isAdVipActive(ad);
-  const isOwner = activeUser && ad.owner === activeUser.username;
-  const views = getAdViewsCount(ad);
-  const shareText = encodeURIComponent(`${ad.title} - ${formatPrice(ad.price, ad.currency)}\n${SITE_CANONICAL_URL}#elan=${ad.id}`);
-  const waShareUrl = `https://wa.me/?text=${shareText}`;
-
-  adDetailBody.innerHTML = `
-    ${ad.imageUrl ? `<img src="${escapeHtml(ad.imageUrl)}" alt="${escapeHtml(ad.title)}" class="ad-detail-img" />` : ""}
-    <div class="ad-detail-price">${formatPrice(ad.price, ad.currency)} ${vipActive ? "💎 VIP" : ""}</div>
-    <h2 class="ad-detail-title">${escapeHtml(ad.title)}</h2>
-    <div class="ad-detail-meta">
-      <span>📂 ${escapeHtml(ad.category)}</span>
-      <span>📍 ${escapeHtml(ad.city)}</span>
-      <span>📞 ${escapeHtml(ad.phone)}</span>
-      <span>👤 ${escapeHtml(ad.owner)}</span>
-      <span>👁️ ${views} baxış</span>
-    </div>
-    <div class="ad-detail-desc">${escapeHtml(ad.description)}</div>
-    <div class="ad-detail-actions">
-      <a href="${waShareUrl}" target="_blank" rel="noopener" class="card-btn wa-btn">📲 WhatsApp-da paylaş</a>
-      ${isOwner && !vipActive ? `<button type="button" id="detailVipBtn" class="card-btn vip-btn">💎 VIP et</button>` : ""}
-      ${isOwner ? `<button type="button" id="detailEditBtn" class="card-btn">✏️ Redaktə et</button>` : ""}
-    </div>
-  `;
-
-  const dVipBtn = document.getElementById("detailVipBtn");
-  if (dVipBtn) {
-    dVipBtn.addEventListener("click", () => {
-      closeAdDetailModal();
-      openVipModal(ad.id);
-    });
-  }
-  const dEditBtn = document.getElementById("detailEditBtn");
-  if (dEditBtn) {
-    dEditBtn.addEventListener("click", () => {
-      closeAdDetailModal();
-      openAdFormModal(ad.id);
-    });
-  }
-
-  adDetailModalOverlay.classList.add("active");
-  renderAds();
-}
-
-function closeAdDetailModal() {
-  adDetailModalOverlay.classList.remove("active");
-  if (window.location.hash.startsWith("#elan=")) {
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-  }
-  document.title = "Reklam & Elan Platforması | Reklam Saytı";
-}
-
-// ========== ELAN YERLƏŞDİR / REDAKTƏ MODALI ==========
-function openAdFormModal(editId = "") {
-  if (!activeUser) {
-    openAuthModal("login");
-    return;
-  }
-  adForm.reset();
-  adEditId.value = "";
-  pendingAdImageData = "";
-  adImagePreviewWrap.classList.add("hidden");
-
-  if (editId) {
-    const ad = getAds().find((a) => a.id === editId);
-    if (!ad) return;
-    if (ad.owner !== activeUser.username) {
-      alert("Siz yalnız öz elanınızı redaktə edə bilərsiniz!");
-      return;
-    }
-    adFormModalTitle.textContent = "✏️ Elanı Redaktə Et";
-    adSubmitBtn.textContent = "💾 Dəyişiklikləri Yadda Saxla";
-    adEditId.value = ad.id;
-    adTitleInput.value = ad.title;
-    adCategoryInput.value = ad.category;
-    adCityInput.value = ad.city;
-    adPriceInput.value = ad.price;
-    adCurrencyInput.value = ad.currency || "AZN";
-    adPhoneInput.value = ad.phone;
-    adDescInput.value = ad.description;
-    if (ad.imageUrl) {
-      pendingAdImageData = ad.imageUrl;
-      adImagePreview.src = ad.imageUrl;
-      adImagePreviewWrap.classList.remove("hidden");
-    }
-  } else {
-    adFormModalTitle.textContent = "➕ Yeni Elan Yerləşdir";
-    adSubmitBtn.textContent = "📢 Elanı Dərc Et";
-  }
-  adFormModalOverlay.classList.add("active");
-}
-
-function closeAdFormModal() {
-  adFormModalOverlay.classList.remove("active");
-}
-
-// ========== REAL VIP ÖDƏNİŞ MODALI (BANK KARTI + EKRANDA BİLDİRİŞ) ==========
-function openVipModal(adId) {
-  if (!activeUser) {
-    openAuthModal("login");
-    return;
-  }
-  const ad = getAds().find((a) => a.id === adId);
-  if (!ad) return;
-  currentVipAdId = adId;
-
-  const meta = getSiteMeta();
-  const packages = meta.vipPackages || defaultSiteMeta.vipPackages;
-  selectedVipPackageId = packages[0] ? packages[0].id : null;
-
-  vipAdTitlePreview.textContent = ad.title;
-  vipCardInfoBox.textContent = meta.vipCardInfo || defaultSiteMeta.vipCardInfo;
-
-  vipFormBody.classList.remove("hidden");
-  vipSuccessBox.classList.add("hidden");
-
-  renderVipPackagesSelection();
-  vipModalOverlay.classList.add("active");
-}
-
-function renderVipPackagesSelection() {
-  const meta = getSiteMeta();
-  const packages = meta.vipPackages || defaultSiteMeta.vipPackages;
-  vipPackagesContainer.innerHTML = packages
-    .map(
-      (pkg) => `
-      <button type="button" class="vip-pkg-card ${pkg.id === selectedVipPackageId ? "active" : ""}" data-pkg-id="${escapeHtml(pkg.id)}">
-        <span class="vip-pkg-days">${pkg.days} gün</span>
-        <span class="vip-pkg-price">${pkg.price} ${escapeHtml(pkg.currency || "AZN")}</span>
-      </button>`
-    )
-    .join("");
-}
-
-function closeVipModal() {
-  vipModalOverlay.classList.remove("active");
-  currentVipAdId = null;
-}
-
-// ========== ADMİN PANEL FUNKSİYALARI ==========
-function showAdminFeedback(msg) {
-  adminActionFeedback.textContent = msg;
-  adminActionFeedback.classList.remove("hidden");
-  setTimeout(() => adminActionFeedback.classList.add("hidden"), 4000);
-}
-
-function renderAdminPanel() {
-  if (!activeUser || activeUser.role !== "admin") return;
-
-  const ads = getAds();
-  const users = getUsers();
-  const remembered = getSafeJson(REMEMBERED_KEY, []);
-  const cfg = getAdminConfig();
-  const meta = getSiteMeta();
-
-  statTotalAds.textContent = ads.length;
-  statVipPendingAds.textContent = ads.filter((a) => a.vipPending && !isAdVipActive(a)).length;
-  statActiveVipAds.textContent = ads.filter((a) => isAdVipActive(a)).length;
-
-  statTotalUsers.textContent = users.length;
-  statRememberedCount.textContent = remembered.length;
-  statLockStatus.textContent = cfg.lockUntil && cfg.lockUntil > Date.now() ? "Aktivdir 🔒" : "Aktiv deyil";
-
-  adminVipCardInfoInput.value = meta.vipCardInfo || "";
-  adminWaNotifyPhoneInput.value = meta.waNotifyPhone || "";
-  adminWaNotifyApiKeyInput.value = meta.waNotifyApiKey || "";
-  adminViewerCountInput.value = meta.viewerCount ?? 300;
-  adminNormalPercentInput.value = meta.normalPercent ?? 15;
-  adminVipPercentInput.value = meta.vipPercent ?? 45;
-  adminViewerFluctuateCheck.checked = Boolean(meta.viewerFluctuate);
-
-  renderAdminVipPackages();
-  renderAdminAdsList();
-  renderAdminUsersList();
-  renderAdminLogs();
-}
-
-function renderAdminVipPackages() {
-  const meta = getSiteMeta();
-  adminVipPackagesList.innerHTML = (meta.vipPackages || [])
-    .map(
-      (pkg) => `
-      <span class="admin-pkg-chip">
-        💎 ${pkg.days} gün — ${pkg.price} ${escapeHtml(pkg.currency)}
-        <button type="button" data-del-pkg="${escapeHtml(pkg.id)}" title="Sil">✕</button>
-      </span>`
-    )
-    .join("");
-}
-
-function renderAdminAdsList() {
-  const filter = adminAdsFilterSelect.value;
-  let ads = [...getAds()];
-
-  if (filter === "vip_pending") ads = ads.filter((a) => a.vipPending && !isAdVipActive(a));
-  else if (filter === "pending") ads = ads.filter((a) => !a.approved);
-  else if (filter === "vip") ads = ads.filter((a) => isAdVipActive(a));
-  else if (filter === "approved") ads = ads.filter((a) => a.approved);
-
-  ads.sort((a, b) => Number(b.vipPending && !isAdVipActive(b)) - Number(a.vipPending && !isAdVipActive(a)));
-
-  if (!ads.length) {
-    adminAdsList.innerHTML = `<p class="admin-empty-text">Bu filtrə uyğun elan yoxdur.</p>`;
-    return;
-  }
-
-  adminAdsList.innerHTML = ads
-    .map((ad) => {
-      const vipActive = isAdVipActive(ad);
-      const vipPending = ad.vipPending && !vipActive;
-      return `
-      <div class="admin-ad-row ${vipPending ? "vip-pending-row" : ""}">
-        <div>
-          <strong>${escapeHtml(ad.title)}</strong> (${formatPrice(ad.price, ad.currency)})<br/>
-          <small>👤 ${escapeHtml(ad.owner)} • 📍 ${escapeHtml(ad.city)} • ${ad.approved ? "✅ Dərc edilib" : "🕒 Təsdiq gözləyir"} ${vipActive ? "• 💎 VIP Aktiv" : ""}</small>
-          ${vipPending ? `<br/><small style="color:#b45309;font-weight:700;">⏳ VIP Ödəniş Təsdiqi Gözləyir: ${ad.vipPendingDays || 7} gün (${ad.vipPendingPrice || "?"} AZN)</small>` : ""}
-        </div>
-        <div class="admin-ad-actions">
-          ${vipPending ? `<button type="button" class="admin-mini-btn approve" data-adm-vip-approve="${escapeHtml(ad.id)}">💎 VIP Təsdiqlə</button>` : ""}
-          ${vipPending ? `<button type="button" class="admin-mini-btn danger" data-adm-vip-reject="${escapeHtml(ad.id)}">❌ VIP Rədd et</button>` : ""}
-          <button type="button" class="admin-mini-btn" data-adm-toggle-approve="${escapeHtml(ad.id)}">${ad.approved ? "Gizlət" : "Təsdiqlə"}</button>
-          <button type="button" class="admin-mini-btn vip" data-adm-vip-set="${escapeHtml(ad.id)}">${vipActive ? "VIP Ləğv" : "VIP Ver"}</button>
-          <button type="button" class="admin-mini-btn" data-adm-view="${escapeHtml(ad.id)}">👁️ Bax</button>
-          <button type="button" class="admin-mini-btn danger" data-adm-del="${escapeHtml(ad.id)}">🗑️</button>
-        </div>
-      </div>`;
-    })
-    .join("");
-}
-
-function renderAdminUsersList() {
-  const users = getUsers();
-  if (!users.length) {
-    adminUsersList.innerHTML = `<p class="admin-empty-text">İstifadəçi yoxdur.</p>`;
-    return;
-  }
-  adminUsersList.innerHTML = users
-    .map(
-      (u) => `
-      <div class="admin-user-row">
-        <div>
-          <strong>${escapeHtml(u.username)}</strong>
-          ${u.role === "admin" ? "🛡️ Admin" : "👤 Üzv"}
-          ${u.blocked ? "<span style='color:#dc2626;font-weight:700;'> (Bloklanıb)</span>" : ""}
-        </div>
-        ${
-          u.role !== "admin"
-            ? `<div class="admin-ad-actions">
-                <button type="button" class="admin-mini-btn" data-adm-block="${escapeHtml(u.username)}">${u.blocked ? "🔓 Aç" : "🚫 Blokla"}</button>
-                <button type="button" class="admin-mini-btn danger" data-adm-del-user="${escapeHtml(u.username)}">🗑️</button>
-              </div>`
-            : ""
-        }
-      </div>`
-    )
-    .join("");
-}
-
-function renderAdminLogs() {
-  const logs = getLogs();
-  if (!logs.length) {
-    adminLogsList.innerHTML = `<p class="admin-empty-text">Hələ əməliyyat qeydi yoxdur.</p>`;
-    return;
-  }
-  adminLogsList.innerHTML = logs
-    .map(
-      (l) => `
-      <div class="admin-log-row">
-        <span>${escapeHtml(l.message)}</span>
-        <small>${new Date(l.createdAt).toLocaleString("az-AZ")}</small>
-      </div>`
-    )
-    .join("");
-}
-
-// ========== AYARLAR (DİL, FON, ŞRİFT, ÖLÇÜ) ==========
-function applySettings(settings) {
-  currentLang = settings.lang || "az";
-  const dict = translations[currentLang] || translations.az;
-
-  document.documentElement.lang = currentLang;
-  document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
-
-  document.body.className = `${settings.theme || "theme-sky"} ${settings.font || "font-inter"} ${settings.size || "size-medium"}`;
-
-  languageSelect.value = currentLang;
-  fontSelect.value = settings.font || "font-inter";
-
-  themeButtons.forEach((btn) => btn.classList.toggle("active", btn.dataset.theme === settings.theme));
-  sizeButtons.forEach((btn) => btn.classList.toggle("active", btn.dataset.size === settings.size));
-
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (dict[key]) el.textContent = dict[key];
-  });
-
-  updateAuthUI();
-}
-
-function loadSettings() {
-  const saved = getSafeJson(SETTINGS_KEY, {
-    lang: "az",
-    theme: "theme-sky",
-    font: "font-inter",
-    size: "size-medium"
-  });
-  applySettings(saved);
-  return saved;
-}
-
-function saveSettings(partial) {
-  const cur = getSafeJson(SETTINGS_KEY, {
-    lang: "az",
-    theme: "theme-sky",
-    font: "font-inter",
-    size: "size-medium"
-  });
-  const next = { ...cur, ...partial };
-  setSafeJson(SETTINGS_KEY, next);
-  applySettings(next);
-}
-
-// ========== CANLI İZLƏYİCİ SAYĞACI ==========
-function startViewerLoop() {
-  const updateDisplay = () => {
-    const meta = getSiteMeta();
-    let base = Number(meta.viewerCount) || 300;
-    if (meta.viewerFluctuate) {
-      const delta = Math.floor(Math.random() * 11) - 5;
-      base = Math.max(10, base + delta);
-    }
-    viewerCountNum.textContent = base;
-  };
-  updateDisplay();
-  setInterval(updateDisplay, 8000);
-}
-
-// ========== HADİSƏ DİNLƏYİCİLƏRİ ==========
-tabLoginBtn.addEventListener("click", () => openAuthModal("login"));
-tabRegisterBtn.addEventListener("click", () => openAuthModal("register"));
-headerLoginBtn.addEventListener("click", () => openAuthModal("login"));
-headerRegisterBtn.addEventListener("click", () => openAuthModal("register"));
-guestBrowseBtn.addEventListener("click", () => closeAuthModal());
-
-document.querySelectorAll(".toggle-pass").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const target = document.getElementById(btn.dataset.target);
-    if (target) target.type = target.type === "password" ? "text" : "password";
-  });
-});
-
-savedAccountsList.addEventListener("click", (e) => {
-  const fillBtn = e.target.closest(".saved-fill-btn");
-  if (fillBtn) {
-    loginUsernameInput.value = fillBtn.dataset.user;
-    loginPasswordInput.focus();
-    return;
-  }
-  const remBtn = e.target.closest(".saved-remove-btn");
-  if (remBtn) {
-    const list = getSafeJson(REMEMBERED_KEY, []).filter((a) => a.username !== remBtn.dataset.remove);
-    setSafeJson(REMEMBERED_KEY, list);
-    renderRememberedAccounts();
-  }
-});
-
-loginForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (checkLoginLockout()) return;
-  const dict = translations[currentLang] || translations.az;
-
-  const username = loginUsernameInput.value.trim();
-  const password = loginPasswordInput.value;
-  if (!username || !password) {
-    showAuthMsg(dict.errEmpty);
-    return;
-  }
-
-  await syncFromSupabase();
-  await ensureDefaultAdmin();
-
-  const users = getUsers();
-  const user = users.find((u) => u.username.toLowerCase() === username.toLowerCase());
-  const hash = await sha256(password);
-
-  if (!user || user.passwordHash !== hash) {
-    const cfg = getAdminConfig();
-    const attempts = (cfg.failedAttempts || 0) + 1;
-    if (attempts >= 5) {
-      saveAdminConfig({ failedAttempts: attempts, lockUntil: Date.now() + 30000 });
-      checkLoginLockout();
-    } else {
-      saveAdminConfig({ failedAttempts: attempts, lockUntil: 0 });
-      showAuthMsg(`${dict.errInvalidLogin} (${attempts}/5)`);
-    }
-    return;
-  }
-
-  if (user.blocked) {
-    showAuthMsg("Bu hesab admin tərəfindən bloklanıb!");
-    return;
-  }
-
-  saveAdminConfig({ failedAttempts: 0, lockUntil: 0 });
-  activeUser = { username: user.username, role: user.role };
-  setSafeJson(CURRENT_USER_KEY, activeUser);
-
-  if (rememberMeCheck.checked) {
-    const rem = getSafeJson(REMEMBERED_KEY, []).filter((a) => a.username !== user.username);
-    rem.unshift({ username: user.username });
-    setSafeJson(REMEMBERED_KEY, rem.slice(0, 5));
-  }
-
-  closeAuthModal();
-  updateAuthUI();
-});
-
-registerForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const dict = translations[currentLang] || translations.az;
-  const username = regUsernameInput.value.trim();
-  const password = regPasswordInput.value;
-
-  if (username.length < 3 || password.length < 4) {
-    showAuthMsg(dict.errShortFields);
-    return;
-  }
-
-  await syncFromSupabase();
-  const users = getUsers();
-  if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-    showAuthMsg(dict.errUsernameTaken);
-    return;
-  }
-
-  const hash = await sha256(password);
-  const newUser = {
-    username,
-    passwordHash: hash,
-    role: "user",
-    blocked: false,
-    createdAt: Date.now()
-  };
-  users.push(newUser);
-  setSafeJson(USERS_KEY, users);
-  await upsertUserToSupabase(newUser);
-
-  activeUser = { username: newUser.username, role: newUser.role };
-  setSafeJson(CURRENT_USER_KEY, activeUser);
-
-  if (regRememberCheck.checked) {
-    const rem = getSafeJson(REMEMBERED_KEY, []).filter((a) => a.username !== newUser.username);
-    rem.unshift({ username: newUser.username });
-    setSafeJson(REMEMBERED_KEY, rem.slice(0, 5));
-  }
-
-  closeAuthModal();
-  updateAuthUI();
-});
-
-logoutBtn.addEventListener("click", () => {
-  activeUser = null;
-  localStorage.removeItem(CURRENT_USER_KEY);
-  updateAuthUI();
-});
-
-openPostAdBtn.addEventListener("click", () => openAdFormModal());
-closeAdFormModalBtn.addEventListener("click", () => closeAdFormModal());
-
-adImageFileInput.addEventListener("change", async (e) => {
-  const file = e.target.files[0];
+adImageFileInput?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
   if (!file) return;
   try {
-    pendingAdImageData = await compressImageFile(file, 900, 0.76);
-    adImagePreview.src = pendingAdImageData;
-    adImagePreviewWrap.classList.remove("hidden");
-  } catch (err) {
-    alert("Şəkil yüklənərkən xəta baş verdi.");
+    currentAdImageData = await compressImageFile(file, 900, 0.76);
+    if (adImageUrlInput) adImageUrlInput.value = "";
+    if (adImagePreview) adImagePreview.src = currentAdImageData;
+    adImagePreviewBox?.classList.remove("hidden");
+  } catch {
+    showAdFormMessage("Şəkil emal edilə bilmədi.", "error");
   }
 });
 
-adRemoveImageBtn.addEventListener("click", () => {
-  pendingAdImageData = "";
-  adImageFileInput.value = "";
-  adImagePreviewWrap.classList.add("hidden");
+adImageUrlInput?.addEventListener("input", () => {
+  const url = adImageUrlInput.value.trim();
+  if (url) {
+    currentAdImageData = url;
+    if (adImagePreview) adImagePreview.src = url;
+    adImagePreviewBox?.classList.remove("hidden");
+  } else if (!adImageFileInput?.files?.length) {
+    currentAdImageData = "";
+    adImagePreviewBox?.classList.add("hidden");
+  }
 });
 
-adForm.addEventListener("submit", async (e) => {
+// ========== ELAN ƏLAVƏ ETMƏ / REDAKTƏ MODALI ==========
+function showAdFormMessage(msg, type = "error") {
+  if (!adFormMessage) return;
+  adFormMessage.textContent = msg;
+  adFormMessage.className = `auth-message ${type}`;
+}
+
+function clearAdFormMessage() {
+  if (!adFormMessage) return;
+  adFormMessage.textContent = "";
+  adFormMessage.className = "auth-message hidden";
+}
+
+function openAddAdModal() {
+  if (!activeUser || !activeUser.username) {
+    openAuthModal("login");
+    showAuthMessage("Elan yerləşdirmək üçün daxil olun və ya qeydiyyatdan keçin.", "error");
+    return;
+  }
+  clearAdFormMessage();
+  if (adModalTitle) adModalTitle.textContent = "➕ Yeni Elan Yerləşdir";
+  if (adSubmitBtn) adSubmitBtn.textContent = "Elanı paylaş";
+  if (adIdInput) adIdInput.value = "";
+  adForm?.reset();
+  currentAdImageData = "";
+  adImagePreviewBox?.classList.add("hidden");
+  adModalOverlay?.classList.add("active");
+}
+
+function openEditAdModal(adId) {
+  const ad = adsList.find((item) => item.id === adId);
+  if (!ad || !activeUser) return;
+
+  // QƏTİ QAYDA: Admin başqasının elanını redaktə edə bilməz!
+  if (ad.owner.toLowerCase() !== activeUser.username.toLowerCase()) {
+    return;
+  }
+
+  clearAdFormMessage();
+  if (adModalTitle) adModalTitle.textContent = "✏️ Elanı Redaktə Et";
+  if (adSubmitBtn) adSubmitBtn.textContent = "Dəyişiklikləri yadda saxla";
+  if (adIdInput) adIdInput.value = ad.id;
+  if (adTitleInput) adTitleInput.value = ad.title;
+  if (adCategoryInput) adCategoryInput.value = ad.category || "Digər";
+  if (adPriceInput) adPriceInput.value = ad.price;
+  if (adCurrencyInput) adCurrencyInput.value = ad.currency || "AZN";
+  if (adCityInput) adCityInput.value = ad.city || "Bakı";
+  if (adPhoneInput) adPhoneInput.value = ad.phone || "";
+  if (adDescInput) adDescInput.value = ad.description || "";
+  currentAdImageData = ad.imageUrl || "";
+
+  if (currentAdImageData) {
+    if (adImageUrlInput && !currentAdImageData.startsWith("data:")) {
+      adImageUrlInput.value = currentAdImageData;
+    } else if (adImageUrlInput) {
+      adImageUrlInput.value = "";
+    }
+    if (adImagePreview) adImagePreview.src = currentAdImageData;
+    adImagePreviewBox?.classList.remove("hidden");
+  } else {
+    if (adImageUrlInput) adImageUrlInput.value = "";
+    adImagePreviewBox?.classList.add("hidden");
+  }
+
+  adModalOverlay?.classList.add("active");
+}
+
+function closeAdModal() {
+  adModalOverlay?.classList.remove("active");
+}
+
+openAddAdBtn?.addEventListener("click", openAddAdModal);
+closeAdModalBtn?.addEventListener("click", closeAdModal);
+
+adForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!activeUser) return;
+  if (!activeUser || !activeUser.username) {
+    openAuthModal("login");
+    return;
+  }
 
-  const editId = adEditId.value;
-  let ads = getAds();
+  const editingId = adIdInput?.value.trim() || "";
+  const title = adTitleInput?.value.trim() || "";
+  const category = adCategoryInput?.value || "Digər";
+  const price = Number(adPriceInput?.value || 0);
+  const currency = adCurrencyInput?.value || "AZN";
+  const city = adCityInput?.value.trim() || "Bakı";
+  const phone = adPhoneInput?.value.trim() || "";
+  const description = adDescInput?.value.trim() || "";
+  const imageUrl = currentAdImageData || adImageUrlInput?.value.trim() || "";
 
-  if (editId) {
-    const idx = ads.findIndex((a) => a.id === editId);
-    if (idx === -1 || ads[idx].owner !== activeUser.username) return;
-    ads[idx] = {
-      ...ads[idx],
-      title: adTitleInput.value.trim(),
-      category: adCategoryInput.value,
-      city: adCityInput.value.trim(),
-      price: Number(adPriceInput.value) || 0,
-      currency: adCurrencyInput.value,
-      phone: adPhoneInput.value.trim(),
-      description: adDescInput.value.trim(),
-      imageUrl: pendingAdImageData
-    };
-    setSafeJson(ADS_KEY, ads);
-    await upsertAdToSupabase(ads[idx]);
+  if (!title || !description || !phone) {
+    showAdFormMessage("Başlıq, təsvir və əlaqə nömrəsi mütləqdir.", "error");
+    return;
+  }
+
+  if (editingId) {
+    const existing = adsList.find((item) => item.id === editingId);
+    if (!existing || existing.owner.toLowerCase() !== activeUser.username.toLowerCase()) {
+      showAdFormMessage("Yalnız öz elanınızı redaktə edə bilərsiniz.", "error");
+      return;
+    }
+    existing.title = title;
+    existing.category = category;
+    existing.price = price;
+    existing.currency = currency;
+    existing.city = city;
+    existing.phone = phone;
+    existing.description = description;
+    existing.imageUrl = imageUrl;
+
+    localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+    await upsertAdToSupabase(existing);
+    await addAdminLog(`Elan redaktə edildi: "${title}" (${activeUser.username})`);
   } else {
     const newAd = {
-      id: "ad_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-      title: adTitleInput.value.trim(),
-      category: adCategoryInput.value,
-      city: adCityInput.value.trim(),
-      price: Number(adPriceInput.value) || 0,
-      currency: adCurrencyInput.value,
-      phone: adPhoneInput.value.trim(),
-      description: adDescInput.value.trim(),
-      imageUrl: pendingAdImageData,
+      id: generateId("ad"),
+      title,
+      category,
+      price,
+      currency,
+      city,
+      phone,
+      description,
+      imageUrl,
       owner: activeUser.username,
       approved: true,
       vip: false,
@@ -1839,340 +1548,761 @@ adForm.addEventListener("submit", async (e) => {
       isDemo: false,
       createdAt: Date.now()
     };
-    ads.unshift(newAd);
-    setSafeJson(ADS_KEY, ads);
+    adsList.unshift(newAd);
+    localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
     await upsertAdToSupabase(newAd);
+    await addAdminLog(`Yeni elan əlavə edildi: "${title}" (${activeUser.username})`);
   }
 
-  closeAdFormModal();
+  closeAdModal();
   renderAds();
-  if (activeUser.role === "admin") renderAdminPanel();
+  updateAdminPanelData();
 });
 
-adsGrid.addEventListener("click", async (e) => {
-  const vipBtn = e.target.closest("[data-vip-ad]");
-  if (vipBtn) {
-    openVipModal(vipBtn.dataset.vipAd);
-    return;
-  }
-  const editBtn = e.target.closest("[data-edit-ad]");
-  if (editBtn) {
-    openAdFormModal(editBtn.dataset.editAd);
-    return;
-  }
-  const delBtn = e.target.closest("[data-del-ad]");
-  if (delBtn) {
-    const id = delBtn.dataset.delAd;
-    const ad = getAds().find((a) => a.id === id);
-    if (!ad || !activeUser) return;
-    if (ad.owner !== activeUser.username && activeUser.role !== "admin") return;
-    if (!confirm("Bu elanı silmək istədiyinizə əminsiniz?")) return;
-    const nextAds = getAds().filter((a) => a.id !== id);
-    setSafeJson(ADS_KEY, nextAds);
-    await deleteAdFromSupabase(id);
-    if (activeUser.role === "admin") await appendAdminLog(`Elan silindi: ${ad.title}`);
-    renderAds();
-    if (activeUser.role === "admin") renderAdminPanel();
-    return;
-  }
-  const card = e.target.closest(".ad-card");
-  if (card) {
-    openAdDetail(card.dataset.adId);
-  }
-});
+// ========== ELAN SİYAHISI VƏ FİLTRLƏR ==========
+function populateCityFilter() {
+  if (!cityFilter) return;
+  const currentVal = cityFilter.value;
+  const cities = Array.from(
+    new Set(adsList.map((a) => (a.city || "").trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b, "az"));
 
-closeAdDetailBtn.addEventListener("click", () => closeAdDetailModal());
-
-// ========== REAL VIP ÖDƏNİŞ MODALI HADİSƏLƏRİ ==========
-closeVipModalBtn.addEventListener("click", () => closeVipModal());
-vipSuccessCloseBtn.addEventListener("click", () => closeVipModal());
-
-vipPackagesContainer.addEventListener("click", (e) => {
-  const btn = e.target.closest(".vip-pkg-card");
-  if (!btn) return;
-  selectedVipPackageId = btn.dataset.pkgId;
-  renderVipPackagesSelection();
-});
-
-copyVipCardBtn.addEventListener("click", async () => {
-  const text = vipCardInfoBox.textContent.trim();
-  try {
-    await navigator.clipboard.writeText(text);
-    const old = copyVipCardBtn.textContent;
-    copyVipCardBtn.textContent = "✅ Kopyalandı!";
-    setTimeout(() => (copyVipCardBtn.textContent = old), 2000);
-  } catch {
-    alert(text);
-  }
-});
-
-vipConfirmPaidBtn.addEventListener("click", async () => {
-  if (!currentVipAdId) return;
-  const ads = getAds();
-  const idx = ads.findIndex((a) => a.id === currentVipAdId);
-  if (idx === -1) return;
-
-  const meta = getSiteMeta();
-  const pkg = (meta.vipPackages || []).find((p) => p.id === selectedVipPackageId) || meta.vipPackages[0];
-
-  ads[idx].vipPending = true;
-  ads[idx].vipPendingDays = pkg ? Number(pkg.days) : 7;
-  ads[idx].vipPendingPrice = pkg ? Number(pkg.price) : 6;
-  setSafeJson(ADS_KEY, ads);
-  await upsertAdToSupabase(ads[idx]);
-
-  sendAutoWhatsAppAlert(ads[idx], pkg);
-
-  vipFormBody.classList.add("hidden");
-  vipSuccessBox.classList.remove("hidden");
-
-  renderAds();
-  if (activeUser && activeUser.role === "admin") renderAdminPanel();
-});
-
-// ========== FİLTİRLƏR ==========
-[searchInput, categoryFilter, cityFilter, minPriceInput, maxPriceInput, sortSelect, onlyMyAdsCheck].forEach((el) => {
-  el.addEventListener("input", renderAds);
-  el.addEventListener("change", renderAds);
-});
-
-clearFiltersBtn.addEventListener("click", () => {
-  searchInput.value = "";
-  categoryFilter.value = "all";
-  cityFilter.value = "";
-  minPriceInput.value = "";
-  maxPriceInput.value = "";
-  sortSelect.value = "vip_newest";
-  onlyMyAdsCheck.checked = false;
-  renderAds();
-});
-
-// ========== ADMİN PANELİ HADİSƏLƏRİ ==========
-openAdminPanelBtn.addEventListener("click", () => {
-  adminDashboardSection.classList.toggle("hidden");
-  if (!adminDashboardSection.classList.contains("hidden")) renderAdminPanel();
-});
-
-closeAdminPanelBtn.addEventListener("click", () => {
-  adminDashboardSection.classList.add("hidden");
-});
-
-document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".admin-tab-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    const target = btn.dataset.adminTab;
-    document.getElementById("adminTabAds").classList.toggle("hidden", target !== "ads");
-    document.getElementById("adminTabImport").classList.toggle("hidden", target !== "import");
-    document.getElementById("adminTabUsers").classList.toggle("hidden", target !== "users");
-    document.getElementById("adminTabSecurity").classList.toggle("hidden", target !== "security");
-    document.getElementById("adminTabLogs").classList.toggle("hidden", target !== "logs");
+  cityFilter.innerHTML = `<option value="all">Bütün şəhərlər</option>`;
+  cities.forEach((city) => {
+    const opt = document.createElement("option");
+    opt.value = city;
+    opt.textContent = city;
+    cityFilter.appendChild(opt);
   });
-});
-
-saveSiteMetaBtn.addEventListener("click", async () => {
-  const meta = getSiteMeta();
-  meta.vipCardInfo = adminVipCardInfoInput.value.trim() || defaultSiteMeta.vipCardInfo;
-  meta.waNotifyPhone = adminWaNotifyPhoneInput.value.trim();
-  meta.waNotifyApiKey = adminWaNotifyApiKeyInput.value.trim();
-  meta.viewerCount = Number(adminViewerCountInput.value) || 300;
-  meta.normalPercent = Number(adminNormalPercentInput.value) || 15;
-  meta.vipPercent = Number(adminVipPercentInput.value) || 45;
-  meta.viewerFluctuate = adminViewerFluctuateCheck.checked;
-  await saveMetaToSupabase(meta);
-  await appendAdminLog("Kart, bildiriş və izləyici ayarları yeniləndi");
-  showAdminFeedback("Məlumatlar uğurla yadda saxlanıldı!");
-  renderAds();
-});
-
-addVipPackageForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const days = Number(pkgDaysInput.value);
-  const price = Number(pkgPriceInput.value);
-  const currency = pkgCurrencySelect.value;
-  if (!days || !price) return;
-  const meta = getSiteMeta();
-  meta.vipPackages.push({ id: "pkg_" + Date.now(), days, price, currency });
-  await saveMetaToSupabase(meta);
-  addVipPackageForm.reset();
-  renderAdminVipPackages();
-  showAdminFeedback("Yeni VIP paket əlavə edildi!");
-});
-
-adminVipPackagesList.addEventListener("click", async (e) => {
-  const delBtn = e.target.closest("[data-del-pkg]");
-  if (!delBtn) return;
-  const meta = getSiteMeta();
-  if (meta.vipPackages.length <= 1) {
-    alert("Ən azı 1 VIP paket qalmalıdır.");
-    return;
+  if (cities.includes(currentVal)) {
+    cityFilter.value = currentVal;
   }
-  meta.vipPackages = meta.vipPackages.filter((p) => p.id !== delBtn.dataset.delPkg);
-  await saveMetaToSupabase(meta);
-  renderAdminVipPackages();
-});
-
-adminAdsFilterSelect.addEventListener("change", renderAdminAdsList);
-
-adminAdsList.addEventListener("click", async (e) => {
-  const ads = getAds();
-  const vipAppBtn = e.target.closest("[data-adm-vip-approve]");
-  if (vipAppBtn) {
-    const idx = ads.findIndex((a) => a.id === vipAppBtn.dataset.admVipApprove);
-    if (idx !== -1) {
-      const days = ads[idx].vipPendingDays || 7;
-      ads[idx].vip = true;
-      ads[idx].vipUntil = Date.now() + days * 86400000;
-      ads[idx].vipPending = false;
-      setSafeJson(ADS_KEY, ads);
-      await upsertAdToSupabase(ads[idx]);
-      await appendAdminLog(`VIP ödənişi təsdiqləndi (${days} gün): ${ads[idx].title}`);
-      renderAdminPanel();
-      renderAds();
-    }
-    return;
-  }
-
-  const vipRejBtn = e.target.closest("[data-adm-vip-reject]");
-  if (vipRejBtn) {
-    const idx = ads.findIndex((a) => a.id === vipRejBtn.dataset.admVipReject);
-    if (idx !== -1) {
-      ads[idx].vipPending = false;
-      setSafeJson(ADS_KEY, ads);
-      await upsertAdToSupabase(ads[idx]);
-      await appendAdminLog(`VIP sorğusu rədd edildi: ${ads[idx].title}`);
-      renderAdminPanel();
-      renderAds();
-    }
-    return;
-  }
-
-  const togBtn = e.target.closest("[data-adm-toggle-approve]");
-  if (togBtn) {
-    const idx = ads.findIndex((a) => a.id === togBtn.dataset.admToggleApprove);
-    if (idx !== -1) {
-      ads[idx].approved = !ads[idx].approved;
-      setSafeJson(ADS_KEY, ads);
-      await upsertAdToSupabase(ads[idx]);
-      await appendAdminLog(`Elan statusu dəyişdi (${ads[idx].approved ? "Dərc" : "Gizli"}): ${ads[idx].title}`);
-      renderAdminPanel();
-      renderAds();
-    }
-    return;
-  }
-
-  const vipSetBtn = e.target.closest("[data-adm-vip-set]");
-  if (vipSetBtn) {
-    const idx = ads.findIndex((a) => a.id === vipSetBtn.dataset.admVipSet);
-    if (idx !== -1) {
-      if (isAdVipActive(ads[idx])) {
-        ads[idx].vip = false;
-        ads[idx].vipUntil = null;
-      } else {
-        const dStr = prompt("Neçə günlük VIP aktiv edilsin?", "7");
-        const days = Number(dStr);
-        if (!days || days <= 0) return;
-        ads[idx].vip = true;
-        ads[idx].vipUntil = Date.now() + days * 86400000;
-        ads[idx].vipPending = false;
-      }
-      setSafeJson(ADS_KEY, ads);
-      await upsertAdToSupabase(ads[idx]);
-      await appendAdminLog(`VIP yeniləndi: ${ads[idx].title}`);
-      renderAdminPanel();
-      renderAds();
-    }
-    return;
-  }
-
-  const viewBtn = e.target.closest("[data-adm-view]");
-  if (viewBtn) {
-    openAdDetail(viewBtn.dataset.admView);
-    return;
-  }
-
-  const delBtn = e.target.closest("[data-adm-del]");
-  if (delBtn) {
-    const id = delBtn.dataset.admDel;
-    const target = ads.find((a) => a.id === id);
-    if (!target || !confirm("Elanı silmək istəyirsiniz?")) return;
-    setSafeJson(ADS_KEY, ads.filter((a) => a.id !== id));
-    await deleteAdFromSupabase(id);
-    await appendAdminLog(`Admin elanı sildi: ${target.title}`);
-    renderAdminPanel();
-    renderAds();
-  }
-});
-
-function downloadFile(filename, content, mime) {
-  const blob = new Blob([content], { type: mime });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
 }
 
-exportJsonBtn.addEventListener("click", () => {
-  downloadFile("elanlar_backup.json", JSON.stringify(getAds(), null, 2), "application/json");
-});
+function getFilteredAds() {
+  const q = (searchInput?.value || "").trim().toLowerCase();
+  const cat = categoryFilter?.value || "all";
+  const city = cityFilter?.value || "all";
+  const minPrice = minPriceInput?.value !== "" ? Number(minPriceInput?.value) : null;
+  const maxPrice = maxPriceInput?.value !== "" ? Number(maxPriceInput?.value) : null;
+  const sortMode = sortSelect?.value || "vip_newest";
+  const onlyMine = Boolean(onlyMyAdsCheck?.checked && activeUser?.username);
 
-exportCsvBtn.addEventListener("click", () => {
-  const ads = getAds();
-  const headers = ["id", "title", "category", "price", "currency", "city", "phone", "owner", "description"];
-  const rows = [headers.join(",")];
-  ads.forEach((ad) => {
-    const row = headers.map((h) => `"${String(ad[h] || "").replace(/"/g, '""')}"`);
-    rows.push(row.join(","));
-  });
-  downloadFile("elanlar_backup.csv", rows.join("\n"), "text/csv;charset=utf-8;");
-});
-
-bulkImportFile.addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const r = new FileReader();
-  r.onload = (ev) => (bulkImportTextarea.value = ev.target.result);
-  r.readAsText(file);
-});
-
-runBulkImportBtn.addEventListener("click", async () => {
-  const raw = bulkImportTextarea.value.trim();
-  if (!raw) return;
-  let items = [];
-  try {
-    if (raw.startsWith("[")) {
-      items = JSON.parse(raw);
-    } else {
-      const lines = raw.split(/\r?\n/).filter(Boolean);
-      const headers = lines[0].split(",").map((h) => h.replace(/^"|"$/g, "").trim());
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(",").map((c) => c.replace(/^"|"$/g, "").trim());
-        const obj = {};
-        headers.forEach((h, idx) => (obj[h] = cols[idx] || ""));
-        items.push(obj);
-      }
+  let filtered = adsList.filter((ad) => {
+    const isOwner = activeUser && ad.owner.toLowerCase() === activeUser.username.toLowerCase();
+    if (!ad.approved && !isCurrentUserAdmin() && !isOwner) return false;
+    if (onlyMine && !isOwner) return false;
+    if (cat !== "all" && ad.category !== cat) return false;
+    if (city !== "all" && (ad.city || "") !== city) return false;
+    if (minPrice !== null && Number(ad.price) < minPrice) return false;
+    if (maxPrice !== null && Number(ad.price) > maxPrice) return false;
+    if (q) {
+      const hay = `${ad.title} ${ad.description} ${ad.category} ${ad.city} ${ad.owner}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    const aVip = isAdVipActive(a) ? 1 : 0;
+    const bVip = isAdVipActive(b) ? 1 : 0;
+
+    if (sortMode === "price_asc") {
+      return Number(a.price) - Number(b.price);
+    }
+    if (sortMode === "price_desc") {
+      return Number(b.price) - Number(a.price);
+    }
+    if (sortMode === "newest") {
+      return Number(b.createdAt) - Number(a.createdAt);
+    }
+    if (bVip !== aVip) return bVip - aVip;
+    return Number(b.createdAt) - Number(a.createdAt);
+  });
+
+  return filtered;
+}
+
+function buildWhatsAppShareUrl(ad) {
+  const adUrl = `${SITE_CANONICAL_URL}#elan=${encodeURIComponent(ad.id)}`;
+  const text = `${ad.title} — ${ad.price} ${ad.currency}\n📍 ${ad.city}\n📞 ${ad.phone}\n${adUrl}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+function renderAds() {
+  populateCityFilter();
+  if (!adsGrid) return;
+
+  const filtered = getFilteredAds();
+  if (adsCountBadge) adsCountBadge.textContent = `${filtered.length} elan`;
+
+  adsGrid.innerHTML = "";
+  if (filtered.length === 0) {
+    emptyAdsState?.classList.remove("hidden");
+    return;
+  }
+  emptyAdsState?.classList.add("hidden");
+
+  filtered.forEach((ad) => {
+    const vipActive = isAdVipActive(ad);
+    const isOwner = Boolean(activeUser && ad.owner.toLowerCase() === activeUser.username.toLowerCase());
+    const card = document.createElement("article");
+    card.className = `ad-card${vipActive ? " vip-card" : ""}${!ad.approved ? " hidden-ad-card" : ""}`;
+
+    const imgHtml = ad.imageUrl
+      ? `<img src="${escapeHTML(ad.imageUrl)}" alt="${escapeHTML(ad.title)}" loading="lazy" />`
+      : `<div class="ad-no-image">🖼️ Şəkil yoxdur</div>`;
+
+    const badgeHtml = `
+      <div class="ad-badges">
+        ${vipActive ? `<span class="badge-vip">💎 VIP</span>` : ""}
+        ${ad.vipPending && !vipActive ? `<span class="badge-pending">⏳ VIP gözləyir</span>` : ""}
+        ${!ad.approved ? `<span class="badge-hidden">🙈 Gizli</span>` : ""}
+      </div>
+    `;
+
+    card.innerHTML = `
+      <div class="ad-image-wrap">
+        ${imgHtml}
+        ${badgeHtml}
+      </div>
+      <div class="ad-body">
+        <div class="ad-price">${escapeHTML(ad.price)} ${escapeHTML(ad.currency || "AZN")}</div>
+        <h3 class="ad-title">${escapeHTML(ad.title)}</h3>
+        <div class="ad-meta">
+          <span>📍 ${escapeHTML(ad.city || "Bakı")}</span>
+          <span>📂 ${escapeHTML(ad.category || "Digər")}</span>
+          <span>👁️ ${getDisplayedViews(ad)}</span>
+        </div>
+        <div class="ad-card-actions">
+          <button type="button" class="ad-btn primary view-detail-btn">Ətraflı bax</button>
+          <a href="${buildWhatsAppShareUrl(ad)}" target="_blank" rel="noopener noreferrer" class="ad-btn whatsapp-btn" title="WhatsApp-da paylaş">💬 Paylaş</a>
+          ${isOwner ? `<button type="button" class="ad-btn vip-trigger-btn">💎 VIP et</button>` : ""}
+          ${isOwner ? `<button type="button" class="ad-btn edit-ad-btn" title="Redaktə et">✏️</button>` : ""}
+        </div>
+      </div>
+    `;
+
+    card.querySelector(".ad-image-wrap")?.addEventListener("click", () => openAdDetail(ad.id));
+    card.querySelector(".ad-title")?.addEventListener("click", () => openAdDetail(ad.id));
+    card.querySelector(".view-detail-btn")?.addEventListener("click", () => openAdDetail(ad.id));
+    card.querySelector(".vip-trigger-btn")?.addEventListener("click", () => openVipModal(ad.id));
+    card.querySelector(".edit-ad-btn")?.addEventListener("click", () => openEditAdModal(ad.id));
+
+    adsGrid.appendChild(card);
+  });
+}
+
+[searchInput, categoryFilter, cityFilter, minPriceInput, maxPriceInput, sortSelect, onlyMyAdsCheck].forEach(
+  (el) => {
+    el?.addEventListener("input", renderAds);
+    el?.addEventListener("change", renderAds);
+  }
+);
+
+clearFiltersBtn?.addEventListener("click", () => {
+  if (searchInput) searchInput.value = "";
+  if (categoryFilter) categoryFilter.value = "all";
+  if (cityFilter) cityFilter.value = "all";
+  if (minPriceInput) minPriceInput.value = "";
+  if (maxPriceInput) maxPriceInput.value = "";
+  if (sortSelect) sortSelect.value = "vip_newest";
+  if (onlyMyAdsCheck) onlyMyAdsCheck.checked = false;
+  renderAds();
+});
+
+// ========== ELAN DETAL MODALI VƏ DEEP-LINKING (#elan=ID) ==========
+function updatePageSeoForAd(ad) {
+  if (!ad) {
+    document.title = "Reklam & Elan Platforması | Reklam Saytı";
+    return;
+  }
+  document.title = `${ad.title} — ${ad.price} ${ad.currency} | Reklam & Elan Platforması`;
+}
+
+async function openAdDetail(adId, updateHash = true) {
+  const ad = adsList.find((item) => item.id === adId);
+  if (!ad || !detailModalOverlay || !detailModalBody) return;
+
+  ad.realClicks = (Number(ad.realClicks) || 0) + 1;
+  localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+  upsertAdToSupabase(ad);
+
+  if (updateHash) {
+    history.replaceState(null, "", `#elan=${encodeURIComponent(ad.id)}`);
+  }
+  updatePageSeoForAd(ad);
+
+  const vipActive = isAdVipActive(ad);
+  const isOwner = Boolean(activeUser && ad.owner.toLowerCase() === activeUser.username.toLowerCase());
+  const canDelete = isOwner || isCurrentUserAdmin();
+
+  detailModalBody.innerHTML = `
+    <div class="detail-image-box">
+      ${
+        ad.imageUrl
+          ? `<img src="${escapeHTML(ad.imageUrl)}" alt="${escapeHTML(ad.title)}" />`
+          : `<div class="ad-no-image">🖼️ Şəkil yoxdur</div>`
+      }
+    </div>
+    <div class="detail-info">
+      <div class="detail-badges">
+        ${vipActive ? `<span class="badge-vip">💎 VIP Elan</span>` : ""}
+        <span class="tag">${escapeHTML(ad.category || "Digər")}</span>
+        <span class="tag">📍 ${escapeHTML(ad.city || "Bakı")}</span>
+        <span class="tag">👁️ ${getDisplayedViews(ad)} baxış</span>
+      </div>
+      <h2>${escapeHTML(ad.title)}</h2>
+      <div class="detail-price">${escapeHTML(ad.price)} ${escapeHTML(ad.currency || "AZN")}</div>
+      <p class="detail-desc">${escapeHTML(ad.description)}</p>
+      <div class="detail-meta-box">
+        <div><strong>👤 Elan sahibi:</strong> ${escapeHTML(ad.owner)}</div>
+        <div><strong>📞 Əlaqə:</strong> <a href="tel:${escapeHTML(ad.phone)}">${escapeHTML(ad.phone)}</a></div>
+        <div><strong>🕒 Tarix:</strong> ${escapeHTML(formatDate(ad.createdAt))}</div>
+      </div>
+      <div class="detail-actions">
+        <a href="${buildWhatsAppShareUrl(ad)}" target="_blank" rel="noopener noreferrer" class="ad-btn whatsapp-btn">💬 WhatsApp-da paylaş</a>
+        ${isOwner ? `<button type="button" id="detailVipBtn" class="ad-btn vip-trigger-btn">💎 VIP et</button>` : ""}
+        ${isOwner ? `<button type="button" id="detailEditBtn" class="ad-btn primary">✏️ Redaktə et</button>` : ""}
+        ${canDelete ? `<button type="button" id="detailDeleteBtn" class="ad-btn danger">🗑️ Sil</button>` : ""}
+      </div>
+    </div>
+  `;
+
+  $("detailVipBtn")?.addEventListener("click", () => {
+    closeDetailModal();
+    openVipModal(ad.id);
+  });
+
+  $("detailEditBtn")?.addEventListener("click", () => {
+    closeDetailModal();
+    openEditAdModal(ad.id);
+  });
+
+  $("detailDeleteBtn")?.addEventListener("click", async () => {
+    if (!confirm("Bu elanı silmək istədiyinizə əminsiniz?")) return;
+    adsList = adsList.filter((item) => item.id !== ad.id);
+    localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+    await deleteAdFromSupabase(ad.id);
+    await addAdminLog(`Elan silindi: "${ad.title}" (${activeUser?.username || "admin"})`);
+    closeDetailModal();
+    renderAds();
+    updateAdminPanelData();
+  });
+
+  detailModalOverlay.classList.add("active");
+  renderAds();
+}
+
+function closeDetailModal() {
+  detailModalOverlay?.classList.remove("active");
+  if (window.location.hash.startsWith("#elan=")) {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  updatePageSeoForAd(null);
+}
+
+closeDetailModalBtn?.addEventListener("click", closeDetailModal);
+
+function checkHashForAd() {
+  const hash = window.location.hash || "";
+  if (hash.startsWith("#elan=")) {
+    const id = decodeURIComponent(hash.slice(6));
+    if (id) openAdDetail(id, false);
+  }
+}
+
+window.addEventListener("hashchange", checkHashForAd);
+
+// ========== VIP ÖDƏNİŞ MODALI (YOL 1 — KART + CALLMEBOT) ==========
+function renderVipPackages() {
+  if (!vipPackagesList) return;
+  vipPackagesList.innerHTML = "";
+  const packages = siteMeta.vipPackages || defaultSiteMeta.vipPackages;
+
+  if (!packages.some((p) => p.id === selectedVipPackageId)) {
+    selectedVipPackageId = packages[0]?.id || "pkg_1";
+  }
+
+  packages.forEach((pkg) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `vip-pkg-btn${pkg.id === selectedVipPackageId ? " active" : ""}`;
+    btn.innerHTML = `
+      <strong>💎 ${pkg.days} gün VIP</strong>
+      <span>${pkg.price} ${escapeHTML(pkg.currency || "AZN")}</span>
+    `;
+    btn.addEventListener("click", () => {
+      selectedVipPackageId = pkg.id;
+      renderVipPackages();
+    });
+    vipPackagesList.appendChild(btn);
+  });
+}
+
+function openVipModal(adId) {
+  const ad = adsList.find((item) => item.id === adId);
+  if (!ad || !vipModalOverlay) return;
+  selectedVipAdId = ad.id;
+
+  if (vipAdTitle) vipAdTitle.textContent = ad.title;
+  if (vipCardInfoDisplay) {
+    vipCardInfoDisplay.textContent = siteMeta.vipCardInfo || defaultSiteMeta.vipCardInfo;
+  }
+
+  vipPaymentContent?.classList.remove("hidden");
+  vipSuccessBox?.classList.add("hidden");
+  renderVipPackages();
+  vipModalOverlay.classList.add("active");
+}
+
+function closeVipModal() {
+  vipModalOverlay?.classList.remove("active");
+  selectedVipAdId = null;
+}
+
+closeVipModalBtn?.addEventListener("click", closeVipModal);
+
+copyVipCardBtn?.addEventListener("click", async () => {
+  const cardText = (siteMeta.vipCardInfo || defaultSiteMeta.vipCardInfo).trim();
+  try {
+    await navigator.clipboard.writeText(cardText);
+    const oldText = copyVipCardBtn.textContent;
+    copyVipCardBtn.textContent = "✅ Kopyalandı";
+    setTimeout(() => {
+      copyVipCardBtn.textContent = oldText;
+    }, 2000);
   } catch {
-    alert("JSON və ya CSV formatı düzgün deyil!");
+    alert(`Kart məlumatı: ${cardText}`);
+  }
+});
+
+async function sendCallMeBotNotification(ad, pkg) {
+  const phone = (siteMeta.waNotifyPhone || "").replace(/[^\d+]/g, "").trim();
+  const apiKey = (siteMeta.waNotifyApiKey || "").trim();
+  if (!phone || !apiKey) return;
+
+  const text = encodeURIComponent(
+    `🔔 Yeni VIP ödəniş sorğusu!\nElan: ${ad.title}\nSahib: ${ad.owner}\nPaket: ${pkg.days} gün (${pkg.price} ${pkg.currency || "AZN"})\nAdmin Paneldən təsdiqləyin.`
+  );
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phone)}&text=${text}&apikey=${encodeURIComponent(apiKey)}`;
+  try {
+    await fetch(url, { mode: "no-cors" });
+  } catch (err) {
+    console.warn("CallMeBot bildiriş xətası:", err);
+  }
+}
+
+vipConfirmBtn?.addEventListener("click", async () => {
+  if (!selectedVipAdId) return;
+  const ad = adsList.find((item) => item.id === selectedVipAdId);
+  if (!ad) return;
+
+  const packages = siteMeta.vipPackages || defaultSiteMeta.vipPackages;
+  const pkg = packages.find((p) => p.id === selectedVipPackageId) || packages[0];
+
+  ad.vipPending = true;
+  ad.vipPendingDays = Number(pkg.days);
+  ad.vipPendingPrice = Number(pkg.price);
+
+  localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+  await upsertAdToSupabase(ad);
+  await addAdminLog(
+    `VIP ödəniş sorğusu: "${ad.title}" (${ad.owner}) — ${pkg.days} gün / ${pkg.price} ${pkg.currency || "AZN"}`
+  );
+
+  sendCallMeBotNotification(ad, pkg);
+
+  vipPaymentContent?.classList.add("hidden");
+  if (vipSuccessBox) {
+    vipSuccessBox.textContent =
+      "Ödəniş sorğunuz qəbul edildi! Elanınız yoxlanıldıqdan sonra qısa zaman ərzində 💎 VIP olacaq.";
+    vipSuccessBox.classList.remove("hidden");
+  }
+
+  renderAds();
+  updateAdminPanelData();
+});
+
+// ========== CANLI İZLƏYİCİ SAYĞACI ==========
+function startLiveViewerCounter() {
+  if (viewerTimerInterval) clearInterval(viewerTimerInterval);
+  currentLiveViewers = Number(siteMeta.viewerCount) || 300;
+  if (liveViewerCount) liveViewerCount.textContent = String(currentLiveViewers);
+
+  viewerTimerInterval = setInterval(() => {
+    const base = Number(siteMeta.viewerCount) || 300;
+    if (siteMeta.viewerFluctuate) {
+      const delta = Math.floor(Math.random() * 11) - 5;
+      currentLiveViewers = Math.max(10, base + delta);
+    } else {
+      currentLiveViewers = base;
+    }
+    if (liveViewerCount) liveViewerCount.textContent = String(currentLiveViewers);
+  }, 5000);
+}
+
+// ========== ADMİN PANELİ (5 TAB) ==========
+function showAdminFeedback(msg) {
+  if (!adminActionFeedback) return;
+  adminActionFeedback.textContent = msg;
+  adminActionFeedback.classList.remove("hidden");
+  setTimeout(() => {
+    adminActionFeedback.classList.add("hidden");
+  }, 3500);
+}
+
+adminTabButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const targetTab = btn.dataset.tab;
+    adminTabButtons.forEach((b) => b.classList.toggle("active", b === btn));
+    adminTabPanels.forEach((panel) => {
+      panel.classList.toggle("hidden", panel.dataset.tabPanel !== targetTab);
+    });
+  });
+});
+
+function renderAdminLogs() {
+  if (!adminLogsList) return;
+  adminLogsList.innerHTML = "";
+  if (adminLogs.length === 0) {
+    adminLogsList.innerHTML = `<div class="admin-empty-text">Hələ sistem loqu yoxdur.</div>`;
+    return;
+  }
+  adminLogs.slice(0, 80).forEach((log) => {
+    const row = document.createElement("div");
+    row.className = "admin-log-row";
+    row.innerHTML = `<span>${escapeHTML(log.message)}</span><small>${escapeHTML(formatDate(log.created_at))}</small>`;
+    adminLogsList.appendChild(row);
+  });
+}
+
+function renderAdminAdsAndVip() {
+  if (adminVipRequestsList) {
+    adminVipRequestsList.innerHTML = "";
+    const pendingAds = adsList.filter((a) => a.vipPending);
+    if (pendingAds.length === 0) {
+      adminVipRequestsList.innerHTML = `<div class="admin-empty-text">Gözləyən VIP ödəniş sorğusu yoxdur.</div>`;
+    } else {
+      pendingAds.forEach((ad) => {
+        const row = document.createElement("div");
+        row.className = "admin-user-row";
+        const days = ad.vipPendingDays || 7;
+        const price = ad.vipPendingPrice || 6;
+
+        row.innerHTML = `
+          <div>
+            <strong>💎 ${escapeHTML(ad.title)}</strong>
+            <div class="admin-subtext">Sahib: ${escapeHTML(ad.owner)} • ${days} gün (${price} AZN)</div>
+          </div>
+          <div class="admin-row-btns">
+            <button type="button" class="admin-action-btn primary approve-vip-btn">✅ Təsdiqlə</button>
+            <button type="button" class="admin-delete-user-btn reject-vip-btn">✕ Rədd et</button>
+          </div>
+        `;
+
+        row.querySelector(".approve-vip-btn")?.addEventListener("click", async () => {
+          ad.vip = true;
+          ad.vipUntil = Date.now() + days * 24 * 60 * 60 * 1000;
+          ad.vipPending = false;
+          ad.vipPendingDays = null;
+          ad.vipPendingPrice = null;
+          localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+          await upsertAdToSupabase(ad);
+          await addAdminLog(`VIP sorğusu təsdiqləndi: "${ad.title}" (${days} gün)`);
+          showAdminFeedback(`"${ad.title}" elanı ${days} günlük VIP edildi.`);
+          renderAds();
+          updateAdminPanelData();
+        });
+
+        row.querySelector(".reject-vip-btn")?.addEventListener("click", async () => {
+          ad.vipPending = false;
+          ad.vipPendingDays = null;
+          ad.vipPendingPrice = null;
+          localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+          await upsertAdToSupabase(ad);
+          await addAdminLog(`VIP sorğusu rədd edildi: "${ad.title}"`);
+          showAdminFeedback(`"${ad.title}" üçün VIP sorğusu rədd edildi.`);
+          renderAds();
+          updateAdminPanelData();
+        });
+
+        adminVipRequestsList.appendChild(row);
+      });
+    }
+  }
+
+  if (adminAdsList) {
+    adminAdsList.innerHTML = "";
+    if (adsList.length === 0) {
+      adminAdsList.innerHTML = `<div class="admin-empty-text">Hələ elan yoxdur.</div>`;
+      return;
+    }
+
+    adsList.forEach((ad) => {
+      const vipActive = isAdVipActive(ad);
+      const row = document.createElement("div");
+      row.className = "admin-user-row";
+
+      // QƏTİ QAYDA: Admin başqasının elanını redaktə edə bilməz (burada redaktə düyməsi YOXDUR)
+      row.innerHTML = `
+        <div>
+          <strong>${vipActive ? "💎 " : ""}${escapeHTML(ad.title)}</strong>
+          <div class="admin-subtext">${escapeHTML(ad.owner)} • ${escapeHTML(ad.price)} ${escapeHTML(ad.currency || "AZN")} • ${ad.approved ? "Görünür" : "Gizlidir"}</div>
+        </div>
+        <div class="admin-row-btns">
+          <button type="button" class="admin-action-btn view-ad-btn">👁️ Bax</button>
+          <button type="button" class="admin-action-btn toggle-approve-btn">${ad.approved ? "🙈 Gizlət" : "✅ Təsdiqlə"}</button>
+          <button type="button" class="admin-action-btn toggle-vip-btn">${vipActive ? "VIP ləğv et" : "💎 7 gün VIP"}</button>
+          <button type="button" class="admin-delete-user-btn delete-ad-btn">Sil</button>
+        </div>
+      `;
+
+      row.querySelector(".view-ad-btn")?.addEventListener("click", () => openAdDetail(ad.id));
+
+      row.querySelector(".toggle-approve-btn")?.addEventListener("click", async () => {
+        ad.approved = !ad.approved;
+        localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+        await upsertAdToSupabase(ad);
+        await addAdminLog(`Elan statusu dəyişdi (${ad.approved ? "Təsdiq" : "Gizli"}): "${ad.title}"`);
+        renderAds();
+        updateAdminPanelData();
+      });
+
+      row.querySelector(".toggle-vip-btn")?.addEventListener("click", async () => {
+        if (vipActive) {
+          ad.vip = false;
+          ad.vipUntil = null;
+        } else {
+          ad.vip = true;
+          ad.vipUntil = Date.now() + 7 * 24 * 60 * 60 * 1000;
+          ad.vipPending = false;
+        }
+        localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+        await upsertAdToSupabase(ad);
+        await addAdminLog(`Admin VIP dəyişikliyi: "${ad.title}" -> ${ad.vip ? "VIP" : "Normal"}`);
+        renderAds();
+        updateAdminPanelData();
+      });
+
+      row.querySelector(".delete-ad-btn")?.addEventListener("click", async () => {
+        if (!confirm(`"${ad.title}" elanını silmək istəyirsiniz?`)) return;
+        adsList = adsList.filter((item) => item.id !== ad.id);
+        localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+        await deleteAdFromSupabase(ad.id);
+        await addAdminLog(`Admin elanı sildi: "${ad.title}"`);
+        renderAds();
+        updateAdminPanelData();
+      });
+
+      adminAdsList.appendChild(row);
+    });
+  }
+}
+
+function updateAdminPanelData() {
+  if (!isCurrentUserAdmin()) {
+    adminDashboardSection?.classList.add("hidden");
     return;
   }
 
-  const ads = getAds();
-  let added = 0;
-  for (const item of items) {
-    if (!item.title) continue;
-    const newAd = {
-      id: "ad_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-      title: String(item.title),
-      category: item.category || "Digər",
-      price: Number(item.price) || 0,
-      currency: item.currency || "AZN",
-      city: item.city || "Bakı",
-      phone: item.phone || "",
-      description: item.description || "",
-      imageUrl: item.imageUrl || "",
-      owner: activeUser ? activeUser.username : "admin",
+  if (statTotalUsers) statTotalUsers.textContent = String(registeredUsers.length);
+  if (statRememberedCount) statRememberedCount.textContent = String(rememberedAccounts.length);
+
+  const remainingSec = Math.ceil((lockUntilTimestamp - Date.now()) / 1000);
+  if (statLockStatus) {
+    statLockStatus.textContent = remainingSec > 0 ? `${remainingSec} san kilidli` : "Aktiv deyil";
+  }
+
+  if (vipCardInput) vipCardInput.value = siteMeta.vipCardInfo || "";
+  if (waNotifyPhoneInput) waNotifyPhoneInput.value = siteMeta.waNotifyPhone || "";
+  if (waNotifyApiKeyInput) waNotifyApiKeyInput.value = siteMeta.waNotifyApiKey || "";
+  if (adminViewerCountInput) adminViewerCountInput.value = String(siteMeta.viewerCount ?? 300);
+  if (adminNormalPercentInput) adminNormalPercentInput.value = String(siteMeta.normalPercent ?? 15);
+  if (adminVipPercentInput) adminVipPercentInput.value = String(siteMeta.vipPercent ?? 45);
+  if (adminViewerFluctuateCheck) adminViewerFluctuateCheck.checked = Boolean(siteMeta.viewerFluctuate);
+
+  if (adminUsersList) {
+    adminUsersList.innerHTML = "";
+    if (registeredUsers.length === 0) {
+      const emptyEl = document.createElement("div");
+      emptyEl.className = "admin-empty-text";
+      emptyEl.textContent = "Hələ qeydiyyatdan keçmiş istifadəçi yoxdur.";
+      adminUsersList.appendChild(emptyEl);
+    } else {
+      registeredUsers.forEach((user, idx) => {
+        const row = document.createElement("div");
+        row.className = "admin-user-row";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = user.blocked ? `🚫 ${user.username} (Bloklu)` : `👤 ${user.username}`;
+
+        const btns = document.createElement("div");
+        btns.className = "admin-row-btns";
+
+        const blockBtn = document.createElement("button");
+        blockBtn.type = "button";
+        blockBtn.className = "admin-action-btn";
+        blockBtn.textContent = user.blocked ? "Bloku aç" : "Blokla";
+        blockBtn.addEventListener("click", async () => {
+          if (!isCurrentUserAdmin()) return;
+          user.blocked = !user.blocked;
+          localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers));
+          await upsertUserToSupabase(user);
+          await addAdminLog(`İstifadəçi ${user.blocked ? "bloklandı" : "blokdan çıxarıldı"}: ${user.username}`);
+          updateAdminPanelData();
+          showAdminFeedback(`"${user.username}" ${user.blocked ? "bloklandı" : "aktiv edildi"}.`);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "admin-delete-user-btn";
+        delBtn.textContent = "Sil";
+        delBtn.addEventListener("click", async () => {
+          if (!isCurrentUserAdmin()) return;
+          registeredUsers.splice(idx, 1);
+          localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers));
+          await deleteUserFromSupabase(user.username);
+          await addAdminLog(`İstifadəçi silindi: ${user.username}`);
+          updateAdminPanelData();
+          showAdminFeedback(`"${user.username}" hesabı silindi.`);
+        });
+
+        btns.appendChild(blockBtn);
+        btns.appendChild(delBtn);
+        row.appendChild(nameSpan);
+        row.appendChild(btns);
+        adminUsersList.appendChild(row);
+      });
+    }
+  }
+
+  renderAdminAdsAndVip();
+  renderAdminLogs();
+}
+
+openAdminPanelBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  adminDashboardSection?.classList.remove("hidden");
+  updateAdminPanelData();
+  adminDashboardSection?.scrollIntoView({ behavior: "smooth" });
+});
+
+closeAdminPanelBtn?.addEventListener("click", () => {
+  adminDashboardSection?.classList.add("hidden");
+});
+
+saveSiteMetaBtn?.addEventListener("click", async () => {
+  if (!isCurrentUserAdmin()) return;
+  siteMeta.vipCardInfo = (vipCardInput?.value || "").trim() || defaultSiteMeta.vipCardInfo;
+  siteMeta.waNotifyPhone = (waNotifyPhoneInput?.value || "").trim();
+  siteMeta.waNotifyApiKey = (waNotifyApiKeyInput?.value || "").trim();
+  siteMeta.viewerCount = Math.max(10, Number(adminViewerCountInput?.value || 300));
+  siteMeta.normalPercent = Math.max(1, Math.min(100, Number(adminNormalPercentInput?.value || 15)));
+  siteMeta.vipPercent = Math.max(1, Math.min(100, Number(adminVipPercentInput?.value || 45)));
+  siteMeta.viewerFluctuate = Boolean(adminViewerFluctuateCheck?.checked);
+
+  await saveSiteMetaToSupabase();
+  await addAdminLog("Admin kart, CallMeBot və izləyici parametrlərini yenilədi.");
+  startLiveViewerCounter();
+  renderAds();
+  showAdminFeedback("VIP kart, WhatsApp bildiriş və izləyici parametrləri yadda saxlanıldı!");
+});
+
+changeAdminPassForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isCurrentUserAdmin()) return;
+  await ensureAdminInitialized();
+
+  const newPass = newAdminPasswordInput?.value.trim() || "";
+  if (newPass.length < 6) return;
+
+  const newHash = await hashPassword(newPass);
+  adminConfig.passwordHash = newHash;
+  localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(adminConfig));
+  await upsertUserToSupabase({
+    username: adminConfig.username,
+    passwordHash: newHash,
+    role: "admin",
+    blocked: false,
+    createdAt: Date.now()
+  });
+
+  rememberedAccounts = rememberedAccounts.map((acc) =>
+    acc.role === "admin" ? { ...acc, passwordHash: newHash } : acc
+  );
+  localStorage.setItem(REMEMBERED_KEY, JSON.stringify(rememberedAccounts));
+
+  if (newAdminPasswordInput) newAdminPasswordInput.value = "";
+  await addAdminLog("Admin parolu yeniləndi.");
+  showAdminFeedback("Admin parolu uğurla yeniləndi!");
+});
+
+adminUnlockBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  failedAttempts = 0;
+  lockUntilTimestamp = 0;
+  if (lockTimerInterval) clearInterval(lockTimerInterval);
+  if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+  updateAdminPanelData();
+  showAdminFeedback("Giriş kilidi sıfırlandı.");
+});
+
+adminClearRememberedBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  rememberedAccounts = [];
+  localStorage.setItem(REMEMBERED_KEY, JSON.stringify(rememberedAccounts));
+  updateAdminPanelData();
+  showAdminFeedback("Bütün yadda saxlanılan girişlər təmizləndi.");
+});
+
+adminResetAllUsersBtn?.addEventListener("click", async () => {
+  if (!isCurrentUserAdmin()) return;
+  if (!confirm("Bütün adi istifadəçiləri silmək istədiyinizə əminsiniz?")) return;
+  const oldUsers = [...registeredUsers];
+  registeredUsers = [];
+  localStorage.setItem(USERS_KEY, JSON.stringify(registeredUsers));
+  for (const u of oldUsers) {
+    await deleteUserFromSupabase(u.username);
+  }
+  await addAdminLog("İstifadəçi bazası sıfırlandı.");
+  updateAdminPanelData();
+  showAdminFeedback("İstifadəçi bazası sıfırlandı.");
+});
+
+clearLogsBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  adminLogs = [];
+  localStorage.setItem(LOGS_KEY, JSON.stringify(adminLogs));
+  renderAdminLogs();
+  showAdminFeedback("Yerli loqlar təmizləndi.");
+});
+
+// ========== TOPLU İMPORT / EKSPORT ==========
+function parseCsvToAds(csvText) {
+  const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  const results = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim());
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = cols[idx] || "";
+    });
+    if (!obj.title) continue;
+    results.push({
+      id: generateId("imp"),
+      title: obj.title,
+      category: obj.category || "Digər",
+      price: Number(obj.price) || 0,
+      currency: obj.currency || "AZN",
+      city: obj.city || "Bakı",
+      phone: obj.phone || "+994 50 000 00 00",
+      description: obj.description || obj.title,
+      imageUrl: obj.imageurl || obj.image_url || "",
+      owner: activeUser?.username || DEFAULT_ADMIN_USERNAME,
       approved: true,
       vip: false,
       vipUntil: null,
@@ -2180,138 +2310,260 @@ runBulkImportBtn.addEventListener("click", async () => {
       realClicks: 0,
       isDemo: false,
       createdAt: Date.now()
-    };
-    ads.unshift(newAd);
-    await upsertAdToSupabase(newAd);
-    added++;
+    });
   }
-  setSafeJson(ADS_KEY, ads);
-  await appendAdminLog(`Toplu idxal: ${added} elan əlavə edildi`);
-  showAdminFeedback(`${added} elan uğurla idxal edildi!`);
-  renderAdminPanel();
-  renderAds();
+  return results;
+}
+
+bulkImportFileInput?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    if (bulkImportTextarea) bulkImportTextarea.value = String(ev.target.result || "");
+  };
+  reader.readAsText(file);
 });
 
-adminUsersList.addEventListener("click", async (e) => {
-  const blkBtn = e.target.closest("[data-adm-block]");
-  if (blkBtn) {
-    const users = getUsers();
-    const idx = users.findIndex((u) => u.username === blkBtn.dataset.admBlock);
-    if (idx !== -1) {
-      users[idx].blocked = !users[idx].blocked;
-      setSafeJson(USERS_KEY, users);
-      await upsertUserToSupabase(users[idx]);
-      await appendAdminLog(`İstifadəçi ${users[idx].blocked ? "bloklandı" : "açıldı"}: ${users[idx].username}`);
-      renderAdminPanel();
+bulkImportBtn?.addEventListener("click", async () => {
+  if (!isCurrentUserAdmin()) return;
+  const raw = (bulkImportTextarea?.value || "").trim();
+  if (!raw) return;
+
+  let imported = [];
+  if (raw.startsWith("[") || raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed : [parsed];
+      imported = arr
+        .filter((item) => item && item.title)
+        .map((item) => ({
+          id: item.id || generateId("imp"),
+          title: String(item.title),
+          category: item.category || "Digər",
+          price: Number(item.price) || 0,
+          currency: item.currency || "AZN",
+          city: item.city || "Bakı",
+          phone: item.phone || "+994 50 000 00 00",
+          description: item.description || item.title,
+          imageUrl: item.imageUrl || item.image_url || "",
+          owner: item.owner || activeUser?.username || DEFAULT_ADMIN_USERNAME,
+          approved: item.approved !== false,
+          vip: Boolean(item.vip),
+          vipUntil: item.vipUntil || null,
+          vipPending: false,
+          realClicks: Number(item.realClicks) || 0,
+          isDemo: Boolean(item.isDemo),
+          createdAt: Number(item.createdAt) || Date.now()
+        }));
+    } catch {
+      showAdminFeedback("JSON formatı yanlışdır.");
+      return;
     }
+  } else {
+    imported = parseCsvToAds(raw);
+  }
+
+  if (imported.length === 0) {
+    showAdminFeedback("İmport ediləcək uyğun elan tapılmadı.");
     return;
   }
 
-  const delUserBtn = e.target.closest("[data-adm-del-user]");
-  if (delUserBtn) {
-    const uname = delUserBtn.dataset.admDelUser;
-    if (!confirm(`${uname} istifadəçisini silmək istəyirsiniz?`)) return;
-    setSafeJson(USERS_KEY, getUsers().filter((u) => u.username !== uname));
-    await deleteUserFromSupabase(uname);
-    await appendAdminLog(`İstifadəçi silindi: ${uname}`);
-    renderAdminPanel();
+  adsList = [...imported, ...adsList];
+  localStorage.setItem(ADS_KEY, JSON.stringify(adsList));
+  for (const ad of imported) {
+    await upsertAdToSupabase(ad);
   }
+  await addAdminLog(`${imported.length} elan toplu import edildi.`);
+  if (bulkImportTextarea) bulkImportTextarea.value = "";
+  renderAds();
+  updateAdminPanelData();
+  showAdminFeedback(`${imported.length} elan uğurla əlavə edildi!`);
 });
 
-changeAdminPassForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const newPass = newAdminPasswordInput.value;
-  if (newPass.length < 6) return;
-  const users = getUsers();
-  const idx = users.findIndex((u) => u.username === DEFAULT_ADMIN_USERNAME);
-  if (idx !== -1) {
-    users[idx].passwordHash = await sha256(newPass);
-    setSafeJson(USERS_KEY, users);
-    await upsertUserToSupabase(users[idx]);
-    await appendAdminLog("Admin parolu yeniləndi");
-    newAdminPasswordInput.value = "";
-    showAdminFeedback("Admin parolu yeniləndi!");
-  }
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+exportJsonBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  downloadFile("reklam-elanlar.json", JSON.stringify(adsList, null, 2), "application/json");
 });
 
-adminUnlockBtn.addEventListener("click", () => {
-  saveAdminConfig({ failedAttempts: 0, lockUntil: 0 });
-  showAdminFeedback("Giriş kilidi açıldı!");
-  renderAdminPanel();
+exportCsvBtn?.addEventListener("click", () => {
+  if (!isCurrentUserAdmin()) return;
+  const header = "id,title,category,price,currency,city,phone,owner,approved,vip";
+  const rows = adsList.map((a) =>
+    [a.id, a.title, a.category, a.price, a.currency, a.city, a.phone, a.owner, a.approved, a.vip]
+      .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+      .join(",")
+  );
+  downloadFile("reklam-elanlar.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8;");
 });
 
-adminClearRememberedBtn.addEventListener("click", () => {
-  localStorage.removeItem(REMEMBERED_KEY);
-  showAdminFeedback("Yadda saxlanılan hesablar təmizləndi!");
-  renderAdminPanel();
-});
+// ========== EKRANI İSTİFADƏÇİ REJİMİNƏ GÖRƏ YENİLƏ ==========
+function updateAuthUI() {
+  const dict = translations[currentSettings.lang] || translations.az;
 
-adminResetAllUsersBtn.addEventListener("click", async () => {
-  if (!confirm("Bütün adi istifadəçilər silinsin? (Admin qalacaq)")) return;
-  const users = getUsers();
-  for (const u of users) {
-    if (u.role !== "admin") await deleteUserFromSupabase(u.username);
-  }
-  setSafeJson(USERS_KEY, users.filter((u) => u.role === "admin"));
-  await appendAdminLog("İstifadəçi bazası sıfırlandı");
-  renderAdminPanel();
-});
+  if (activeUser && activeUser.username) {
+    guestHeaderControls?.classList.add("hidden");
+    loggedUserControls?.classList.remove("hidden");
+    if (activeUsernameDisplay) activeUsernameDisplay.textContent = activeUser.username;
+    onlyMyAdsWrapper?.classList.remove("hidden");
 
-clearAdminLogsBtn.addEventListener("click", async () => {
-  setSafeJson(LOGS_KEY, []);
-  if (supabaseClient) {
-    await supabaseClient.from("admin_logs").delete().neq("id", 0);
-  }
-  renderAdminLogs();
-});
-
-// ========== AYARLAR DRAWER ==========
-openSettingsBtn.addEventListener("click", () => {
-  settingsDrawer.classList.add("open");
-  overlay.classList.add("active");
-});
-
-const closeSettings = () => {
-  settingsDrawer.classList.remove("open");
-  overlay.classList.remove("active");
-};
-closeSettingsBtn.addEventListener("click", closeSettings);
-overlay.addEventListener("click", closeSettings);
-
-languageSelect.addEventListener("change", (e) => saveSettings({ lang: e.target.value }));
-fontSelect.addEventListener("change", (e) => saveSettings({ font: e.target.value }));
-themeButtons.forEach((btn) => btn.addEventListener("click", () => saveSettings({ theme: btn.dataset.theme })));
-sizeButtons.forEach((btn) => btn.addEventListener("click", () => saveSettings({ size: btn.dataset.size })));
-resetSettingsBtn.addEventListener("click", () => {
-  saveSettings({ lang: "az", theme: "theme-sky", font: "font-inter", size: "size-medium" });
-});
-
-// ========== İLKİN YÜKLƏMƏ (ANTI-FLASH) ==========
-async function initApp() {
-  loadSettings();
-
-  // Səhifə yenilənəndə giriş pəncərəsi ani görünüb itməsin deyə əvvəlcə sessiyanı yoxlayırıq
-  activeUser = getSafeJson(CURRENT_USER_KEY, null);
-  updateAuthUI();
-
-  await syncFromSupabase();
-  await ensureDefaultAdmin();
-
-  if (activeUser) {
-    const freshUser = getUsers().find((u) => u.username === activeUser.username);
-    if (!freshUser || freshUser.blocked) {
-      activeUser = null;
-      localStorage.removeItem(CURRENT_USER_KEY);
+    if (isCurrentUserAdmin()) {
+      openAdminPanelBtn?.classList.remove("hidden");
+      if (userRoleBadge) {
+        userRoleBadge.setAttribute("data-i18n", "adminModeBadge");
+        userRoleBadge.textContent = `${dict.adminModeBadge} (${activeUser.username})`;
+      }
+      if (roleDescriptionText) {
+        roleDescriptionText.setAttribute("data-i18n", "adminRoleDesc");
+        roleDescriptionText.textContent = dict.adminRoleDesc;
+      }
+      updateAdminPanelData();
+    } else {
+      openAdminPanelBtn?.classList.add("hidden");
+      adminDashboardSection?.classList.add("hidden");
+      if (userRoleBadge) {
+        userRoleBadge.setAttribute("data-i18n", "memberModeBadge");
+        userRoleBadge.textContent = `${dict.memberModeBadge} (${activeUser.username})`;
+      }
+      if (roleDescriptionText) {
+        roleDescriptionText.setAttribute("data-i18n", "memberRoleDesc");
+        roleDescriptionText.textContent = dict.memberRoleDesc;
+      }
     }
-  }
+  } else {
+    guestHeaderControls?.classList.remove("hidden");
+    loggedUserControls?.classList.add("hidden");
+    openAdminPanelBtn?.classList.add("hidden");
+    adminDashboardSection?.classList.add("hidden");
+    onlyMyAdsWrapper?.classList.add("hidden");
 
-  updateAuthUI();
-  startViewerLoop();
-
-  if (window.location.hash.startsWith("#elan=")) {
-    const targetId = decodeURIComponent(window.location.hash.replace("#elan=", ""));
-    if (targetId) openAdDetail(targetId, false);
+    if (userRoleBadge) {
+      userRoleBadge.setAttribute("data-i18n", "guestModeBadge");
+      userRoleBadge.textContent = dict.guestModeBadge;
+    }
+    if (roleDescriptionText) {
+      roleDescriptionText.setAttribute("data-i18n", "guestRoleDesc");
+      roleDescriptionText.textContent = dict.guestRoleDesc;
+    }
   }
 }
 
-initApp();
+// ========== AYARLAR PANELİ ==========
+function openDrawer() {
+  settingsDrawer?.classList.add("open");
+  overlay?.classList.add("active");
+}
+
+function closeDrawer() {
+  settingsDrawer?.classList.remove("open");
+  overlay?.classList.remove("active");
+}
+
+openSettingsBtn?.addEventListener("click", openDrawer);
+closeSettingsBtn?.addEventListener("click", closeDrawer);
+overlay?.addEventListener("click", closeDrawer);
+
+function applySettings(settings) {
+  const dict = translations[settings.lang] || translations.az;
+  document.documentElement.lang = settings.lang;
+  document.documentElement.dir = settings.lang === "ar" ? "rtl" : "ltr";
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.getAttribute("data-i18n");
+    if (dict[key]) {
+      el.textContent = dict[key];
+    }
+  });
+  if (languageSelect) languageSelect.value = settings.lang;
+
+  document.body.className = `${settings.theme} ${settings.font} ${settings.size}`;
+
+  themeButtons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.theme === settings.theme);
+  });
+
+  if (fontSelect) fontSelect.value = settings.font;
+
+  sizeButtons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.size === settings.size);
+  });
+
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  updateAuthUI();
+}
+
+languageSelect?.addEventListener("change", (e) => {
+  currentSettings.lang = e.target.value;
+  applySettings(currentSettings);
+});
+
+themeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentSettings.theme = btn.dataset.theme;
+    applySettings(currentSettings);
+  });
+});
+
+fontSelect?.addEventListener("change", (e) => {
+  currentSettings.font = e.target.value;
+  applySettings(currentSettings);
+});
+
+sizeButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentSettings.size = btn.dataset.size;
+    applySettings(currentSettings);
+  });
+});
+
+resetSettingsBtn?.addEventListener("click", () => {
+  currentSettings = { ...defaultSettings };
+  applySettings(currentSettings);
+});
+
+// ========== İLKİN YÜKLƏMƏ (ANTİ-FLASH) ==========
+(async function initApp() {
+  await ensureAdminInitialized();
+  applySettings(currentSettings);
+  renderRememberedAccounts();
+
+  if (activeUser && activeUser.username) {
+    closeAuthModal();
+  } else {
+    openAuthModal("login");
+  }
+
+  startLiveViewerCounter();
+  renderAds();
+
+  await syncFromSupabase();
+
+  // Bloklanmış istifadəçi yoxlanışı
+  if (activeUser && activeUser.role !== "admin") {
+    const matched = registeredUsers.find(
+      (u) => u.username.toLowerCase() === activeUser.username.toLowerCase()
+    );
+    if (matched && matched.blocked) {
+      activeUser = null;
+      localStorage.removeItem(CURRENT_USER_KEY);
+      updateAuthUI();
+      openAuthModal("login");
+      showAuthMessage("Bu hesab admin tərəfindən bloklanıb.", "error");
+    }
+  }
+
+  startLiveViewerCounter();
+  renderAds();
+  updateAuthUI();
+  checkHashForAd();
+})();
