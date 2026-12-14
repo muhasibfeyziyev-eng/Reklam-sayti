@@ -9,12 +9,14 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Cpath d='M18 44L30 18h6l12 26h-6.5l-2.6-6h-11.8l-2.6 6H18zm11.2-11.2h7.6L33 23.8l-3.8 9z' fill='%23ffffff'/%3E%3Ccircle cx='47' cy='18' r='5' fill='%23fde047'/%3E%3C/svg%3E" />
 
   <!-- Google və Sosial Şəbəkələr üçün SEO Meta Teqləri -->
-  <meta name="description" content="Reklam, elan və xidmətlərin tanıtımı üçün çoxdilli, fərdiləşdirilə bilən veb platforma." />
-  <meta name="keywords" content="reklam saytı, elan platforması, reklam yerləşdirmək, xidmət tanıtımı" />
+  <meta id="metaDescription" name="description" content="Azərbaycanda sürətli və çoxdilli reklam, elan və xidmət platforması. Pulsuz elan yerləşdirin, qiymət aralığına görə axtarın və VIP ilə önə çıxın." />
+  <meta name="keywords" content="reklam saytı, elan platforması, pulsuz elanlar, Bakı elanlar, VIP elan, reklam yerləşdirmək" />
   <meta name="robots" content="index, follow" />
-  <meta property="og:title" content="Reklam & Elan Platforması" />
-  <meta property="og:description" content="12 dil, 8 fon mövzusu, 16 şrift və 3 yazı ölçüsü dəstəyi ilə reklam platforması." />
+  <link rel="canonical" href="https://reklamsayti.az/" />
+  <meta id="ogTitle" property="og:title" content="Reklam & Elan Platforması" />
+  <meta id="ogDescription" property="og:description" content="Pulsuz elan yerləşdirin, qiymət aralığına görə axtarın və VIP ilə daha çox baxış qazanın." />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="az_AZ" />
 
   <!-- Google Fonts: 16 fərqli şrift -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,12 +32,109 @@
     "alternateName": "Reklam Saytı"
   }
   </script>
+  <!-- Dinamik Elan Schema (JSON-LD) -->
+  <script id="dynamicAdSchema" type="application/ld+json">{}</script>
 
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="theme-sky font-inter size-medium">
 
-  <!-- Üst Panel (Header) -->
+  <!-- ========== GİRİŞ / QEYDİYYAT EKRANI (MODAL) ========== -->
+  <div id="authModalOverlay" class="auth-overlay active">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="site-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="42" height="42" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="authLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0284c7" />
+                <stop offset="100%" stop-color="#2563eb" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#authLogoGrad)" />
+            <path d="M17 44L29.5 17h5.5L47.5 44h-6.6l-2.7-6.2H26.3L23.6 44H17zm11.5-11.5h7.6L32.3 23.2l-3.8 9.3z" fill="#ffffff" />
+            <circle cx="48" cy="17" r="5.5" fill="#facc15" />
+          </svg>
+        </div>
+        <div>
+          <h2 data-i18n="siteTitle">Reklam & Elan Platforması</h2>
+          <p class="auth-subtitle" data-i18n="authSubtitle">Elan yerləşdirmək üçün hesabla daxil olun və ya qonaq kimi baxın</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" id="tabLoginBtn" class="auth-tab active" data-i18n="loginBtn">Daxil ol</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab" data-i18n="registerBtn">Qeydiyyatdan keç</button>
+      </div>
+
+      <div id="authMessage" class="auth-message hidden"></div>
+
+      <!-- DAXİL OL FORMU -->
+      <form id="loginForm" class="auth-form">
+        <div id="savedAccountsBox" class="saved-accounts hidden">
+          <span class="saved-title" data-i18n="savedAccountsTitle">⚡ Yadda saxlanılmış hesablar (klikləyib daxil olun):</span>
+          <div id="savedAccountsList" class="saved-list"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="loginUsername" data-i18n="usernameLabel">İstifadəçi adı</label>
+          <input type="text" id="loginUsername" required autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword" data-i18n="passwordLabel">Parol</label>
+          <div class="password-wrapper">
+            <input type="password" id="loginPassword" required />
+            <button type="button" class="toggle-pass" data-target="loginPassword" title="Göstər/Gizlət">👁️</button>
+          </div>
+        </div>
+
+        <label class="remember-label">
+          <input type="checkbox" id="rememberMeCheck" checked />
+          <span data-i18n="rememberMe">Məni xatırla (yalnız bu cihazda yadda saxla)</span>
+        </label>
+
+        <button type="submit" id="loginSubmitBtn" class="primary-auth-btn" data-i18n="loginSubmitBtn">Hesaba daxil ol</button>
+      </form>
+
+      <!-- QEYDİYYAT FORMU -->
+      <form id="registerForm" class="auth-form hidden">
+        <p class="register-note" data-i18n="registerNote">
+          🔒 Təhlükəsizlik: Hər bir istifadəçi adı unikal olmalıdır və parollar şifrələnmiş (SHA-256) formada qorunur.
+        </p>
+
+        <div class="form-group">
+          <label for="regUsername" data-i18n="usernameLabel">İstifadəçi adı</label>
+          <input type="text" id="regUsername" minlength="3" required autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword" data-i18n="passwordLabel">Parol (ən azı 4 simvol)</label>
+          <div class="password-wrapper">
+            <input type="password" id="regPassword" minlength="4" required />
+            <button type="button" class="toggle-pass" data-target="regPassword" title="Göstər/Gizlət">👁️</button>
+          </div>
+        </div>
+
+        <label class="remember-label">
+          <input type="checkbox" id="regRememberCheck" checked />
+          <span data-i18n="rememberMe">Məni xatırla (yalnız bu cihazda yadda saxla)</span>
+        </label>
+
+        <button type="submit" class="primary-auth-btn" data-i18n="registerSubmitBtn">Qeydiyyatı tamamla və gir</button>
+      </form>
+
+      <div class="auth-divider">
+        <span data-i18n="orText">və ya</span>
+      </div>
+
+      <button type="button" id="guestBrowseBtn" class="guest-btn" data-i18n="justBrowseBtn">
+        👀 Sadəcə bax (Qeydiyyatsız davam et)
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== ÜST PANEL (HEADER) ========== -->
   <header class="topbar">
     <div class="brand">
       <div class="site-logo" aria-hidden="true">
@@ -54,33 +153,464 @@
       <h1 data-i18n="siteTitle">Reklam & Elan Platforması</h1>
     </div>
 
-    <button id="openSettingsBtn" class="settings-trigger" aria-label="Ayarlar">
-      <span class="gear-icon">⚙️</span>
-      <span data-i18n="settingsBtn">Ayarlar</span>
-    </button>
+    <div class="topbar-actions">
+      <!-- Canlı izləyici sayğacı -->
+      <div class="live-viewer-pill" title="Hazırda saytı izləyən istifadəçilər">
+        <span class="live-dot"></span>
+        <span>👁️ <strong id="liveViewerCount">300</strong> <span class="live-label" data-i18n="liveViewersLabel">izləyici</span></span>
+      </div>
+
+      <!-- Yeni Elan Yerləşdir düyməsi -->
+      <button type="button" id="openNewAdBtn" class="nav-auth-btn create-ad-btn">➕ <span data-i18n="newAdBtn">Elan yerləşdir</span></button>
+
+      <!-- Qonaq rejimində görünən düymələr -->
+      <div id="guestHeaderControls" class="auth-header-btns">
+        <button type="button" id="headerLoginBtn" class="nav-auth-btn outline" data-i18n="loginBtn">Daxil ol</button>
+        <button type="button" id="headerRegisterBtn" class="nav-auth-btn solid" data-i18n="registerBtn">Qeydiyyatdan keç</button>
+      </div>
+
+      <!-- Daxil olmuş istifadəçi məlumatı -->
+      <div id="loggedUserControls" class="logged-user-box hidden">
+        <span class="user-badge">👤 <strong id="activeUsernameDisplay"></strong></span>
+        <button type="button" id="openAdminPanelBtn" class="nav-auth-btn admin-btn hidden">🛡️ Admin Panel</button>
+        <button type="button" id="logoutBtn" class="nav-auth-btn danger" data-i18n="logoutBtn">Çıxış</button>
+      </div>
+
+      <!-- Ayarlar düyməsi -->
+      <button id="openSettingsBtn" class="settings-trigger" aria-label="Ayarlar">
+        <span class="gear-icon">⚙️</span>
+        <span data-i18n="settingsBtn">Ayarlar</span>
+      </button>
+    </div>
   </header>
 
-  <!-- Əsas Məzmun -->
+  <!-- ========== ƏSAS MƏZMUN ========== -->
   <main class="container">
+    <!-- Xoş gəlmisiniz & Status Kartı -->
     <section class="preview-card">
-      <span class="status-pill" data-i18n="stepBadge">Addım 1: Dizayn və Ayarlar</span>
-      <h2 data-i18n="welcomeTitle">Xoş gəlmisiniz!</h2>
-      <p data-i18n="welcomeDesc">
-        Sağ yuxarı küncdəki "Ayarlar" düyməsinə klikləyərək saytın dilini, fon rəngini, şriftini və yazıların ölçüsünü canlı olaraq dəyişə bilərsiniz.
-      </p>
-      <div class="sample-tags">
-        <span class="tag" data-i18n="tag1">12 Dil Dəstəyi</span>
-        <span class="tag" data-i18n="tag2">8 Canlı Fon</span>
-        <span class="tag" data-i18n="tag3">16 Şrift Seçimi</span>
-        <span class="tag" data-i18n="tag4">3 Ölçü Rejimi</span>
+      <div class="status-row">
+        <span class="status-pill" id="userRoleBadge" data-i18n="guestModeBadge">Rejim: Sadəcə baxış (Qonaq)</span>
+        <div class="sample-tags">
+          <span class="tag" data-i18n="tag1">12 Dil Dəstəyi</span>
+          <span class="tag" data-i18n="tag2">8 Canlı Fon</span>
+          <span class="tag" data-i18n="tag3">16 Şrift Seçimi</span>
+          <span class="tag" data-i18n="tag4">3 Ölçü Rejimi</span>
+        </div>
       </div>
+
+      <h2 data-i18n="welcomeTitle">Xoş gəlmisiniz!</h2>
+      <p id="roleDescriptionText" data-i18n="guestRoleDesc">
+        Hazırda elanlara sadəcə baxış rejimindəsiniz. Öz reklam və elanınızı yerləşdirmək üçün yuxarıdakı "Qeydiyyatdan keç" və ya "Daxil ol" düyməsindən istifadə edin.
+      </p>
+    </section>
+
+    <!-- ========== SİRF ADMİN ÜÇÜN PANEL (YALNIZ ADMİN GÖRÜR) ========== -->
+    <section id="adminDashboardSection" class="admin-panel hidden">
+      <div class="admin-panel-header">
+        <div>
+          <span class="admin-pill">🛡️ SİRF ADMİN İDARƏETMƏ PANELİ</span>
+          <h3>Saytın İdarəolunması, Moderasiya, Toplu Yükləmə və VIP</h3>
+        </div>
+        <button type="button" id="closeAdminPanelBtn" class="admin-close-chip">Gizlət ✕</button>
+      </div>
+
+      <!-- Statistik Kartlar -->
+      <div class="admin-stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">Ümumi Elanlar</span>
+          <strong id="statTotalAds" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Təsdiq Gözləyən</span>
+          <strong id="statPendingAds" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">VIP / VIP İstəyi</span>
+          <strong id="statVipAds" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Qeydiyyatlı İstifadəçi</span>
+          <strong id="statTotalUsers" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Yadda Saxlanılan</span>
+          <strong id="statRememberedCount" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Səhv Cəhd Kilidi</span>
+          <strong id="statLockStatus" class="stat-value">Aktiv deyil</strong>
+        </div>
+      </div>
+
+      <!-- Admin Tabları -->
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab-btn active" data-admin-tab="ads">📢 Elan Moderasiyası</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="import">📥 Toplu Yükləmə & Export</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="users">👥 İstifadəçilər</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="security">⚙️ VIP, İzləyici & Təhlükəsizlik</button>
+        <button type="button" class="admin-tab-btn" data-admin-tab="logs">📜 Sistem Logları</button>
+      </div>
+
+      <!-- TAB 1: ELAN MODERASİYASI -->
+      <div id="adminTabAds" class="admin-tab-content">
+        <div class="admin-block">
+          <div class="admin-block-head">
+            <h4>📢 Bütün Elanlar (Admin yalnız təsdiqləyir, VIP müddəti təyin edir və ya silir — redaktə etmir)</h4>
+            <div class="admin-filter-chips">
+              <button type="button" class="admin-filter-chip active" data-ad-filter="all">Hamısı</button>
+              <button type="button" class="admin-filter-chip" data-ad-filter="pending">Təsdiq gözləyənlər</button>
+              <button type="button" class="admin-filter-chip" data-ad-filter="vipPending">VIP ödəniş gözləyənlər</button>
+              <button type="button" class="admin-filter-chip" data-ad-filter="vip">Aktiv VIP</button>
+            </div>
+          </div>
+          <div class="admin-actions-row" style="margin-bottom: 0.75rem;">
+            <button type="button" id="adminDeleteDemoAdsBtn" class="admin-action-btn">🧹 Yoxlama (Demo) elanları sil</button>
+            <button type="button" id="adminClearAllAdsBtn" class="admin-action-btn danger">🗑️ Bütün elanları sil</button>
+          </div>
+          <div id="adminAdsList" class="admin-ads-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TOPLU ELAN YÜKLƏMƏ (JSON / CSV) & EXPORT -->
+      <div id="adminTabImport" class="admin-tab-content hidden">
+        <div class="admin-block">
+          <h4>📥 Toplu Elan Yükləmə (JSON və ya CSV Faylı)</h4>
+          <p class="admin-hint">
+            Tərəfdaşlardan və ya öz siyahınızdan elanları bir kliklə sayta əlavə edin. CSV sütunları:
+            <code>title,category,city,price,currency,phone,description</code>
+          </p>
+          <div class="admin-actions-row" style="align-items: center;">
+            <input type="file" id="adminBulkImportInput" accept=".json,.csv" class="admin-file-input" />
+            <button type="button" id="adminBulkImportBtn" class="admin-action-btn primary">⬆️ Fayldan Elanları Yüklə</button>
+            <button type="button" id="adminDownloadSampleCsvBtn" class="admin-action-btn">📄 Nümunə CSV Yüklə</button>
+          </div>
+          <p id="bulkImportFeedback" class="admin-feedback hidden"></p>
+        </div>
+
+        <div class="admin-block">
+          <h4>📤 Bütün Elanları Yedəklə / Export Et (Real Baza Keçidi Üçün)</h4>
+          <p class="admin-hint">Saytda olan bütün elanları JSON formatında endirib Firebase, Supabase və ya server bazasına köçürə bilərsiniz.</p>
+          <div class="admin-actions-row">
+            <button type="button" id="adminExportJsonBtn" class="admin-action-btn success">💾 Elanları JSON Export Et</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: İSTİFADƏÇİLƏR -->
+      <div id="adminTabUsers" class="admin-tab-content hidden">
+        <div class="admin-block">
+          <h4>👥 İstifadəçi Hesabları</h4>
+          <div id="adminUsersList" class="admin-users-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: VIP, İZLƏYİCİ & TƏHLÜKƏSİZLİK -->
+      <div id="adminTabSecurity" class="admin-tab-content hidden">
+        <!-- İzləyici Sayı və Baxış Faizləri -->
+        <div class="admin-block">
+          <h4>👁️ Canlı İzləyici Sayı və Elan Baxış Faizləri</h4>
+          <p class="admin-hint">
+            Məsələn: İzləyici <strong>300</strong> nəfərdirsə, normal elanlara <strong>15%</strong> (~45 baxış), VIP elanlara isə <strong>45%</strong> (~135 baxış) + real kliklər hesablanır.
+          </p>
+          <form id="adminViewerForm" class="admin-grid-form">
+            <div class="form-group">
+              <label for="adminViewerInput">Canlı İzləyici Sayı</label>
+              <input type="number" id="adminViewerInput" min="0" max="999999" required />
+            </div>
+            <div class="form-group">
+              <label for="adminNormalPctInput">Normal Elan Baxış (%)</label>
+              <input type="number" id="adminNormalPctInput" min="1" max="100" required />
+            </div>
+            <div class="form-group">
+              <label for="adminVipPctInput">VIP Elan Baxış (%)</label>
+              <input type="number" id="adminVipPctInput" min="1" max="500" required />
+            </div>
+            <div class="form-group admin-check-wrap">
+              <label class="remember-label">
+                <input type="checkbox" id="adminViewerLiveCheck" />
+                <span>Canlı rəqəm dalğalanması (±1..3)</span>
+              </label>
+            </div>
+            <button type="submit" class="admin-action-btn primary">Yadda saxla</button>
+          </form>
+        </div>
+
+        <!-- Özəl VIP Paketlərinin İdarəolunması -->
+        <div class="admin-block">
+          <h4>⭐ VIP Elan Müddəti və Qiymət Paketləri (Özünüz Təyin Edin)</h4>
+          <p class="admin-hint">İstifadəçilərin "VIP Et" pəncərəsində görəcəyi müddət və qiymət seçimlərini əlavə edin və ya silin.</p>
+          <form id="adminVipPackageForm" class="admin-grid-form">
+            <div class="form-group">
+              <label for="adminVipDaysInput">Müddət (Gün)</label>
+              <input type="number" id="adminVipDaysInput" min="1" max="3650" placeholder="Məs: 5" required />
+            </div>
+            <div class="form-group">
+              <label for="adminVipPriceInput">Qiymət</label>
+              <input type="number" id="adminVipPriceInput" min="0" step="0.5" placeholder="Məs: 4" required />
+            </div>
+            <div class="form-group">
+              <label for="adminVipCurrencySelect">Valyuta</label>
+              <select id="adminVipCurrencySelect" class="custom-select">
+                <option value="AZN">AZN</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </div>
+            <button type="submit" class="admin-action-btn primary">➕ Paket əlavə et</button>
+          </form>
+          <div id="adminVipPackagesList" class="admin-packages-list"></div>
+        </div>
+
+        <!-- Bank Kartı / Ödəniş Məlumatları -->
+        <div class="admin-block">
+          <h4>💳 VIP Bank Köçürməsi Məlumatı</h4>
+          <form id="adminVipCardForm" class="admin-pass-form">
+            <input type="text" id="adminVipCardInput" placeholder="Məs: 4169 7388 0000 0000 (Kapital Bank) • WhatsApp: +994 50 000 00 00" required />
+            <button type="submit" class="admin-action-btn primary">Yenilə</button>
+          </form>
+        </div>
+
+        <!-- Admin Parolunu Dəyişmək -->
+        <div class="admin-block">
+          <h4>🔑 Admin Parolunu Yenilə</h4>
+          <form id="changeAdminPassForm" class="admin-pass-form">
+            <input type="password" id="newAdminPasswordInput" placeholder="Yeni admin parolu (ən azı 6 simvol)" minlength="6" required />
+            <button type="submit" class="admin-action-btn primary">Parolu yenilə</button>
+          </form>
+          <p id="adminActionFeedback" class="admin-feedback hidden"></p>
+        </div>
+
+        <!-- Təhlükəsizlik və Sistem Əməliyyatları -->
+        <div class="admin-block">
+          <h4>🛡️ Sistem və Təhlükəsizlik Əməliyyatları</h4>
+          <div class="admin-actions-row">
+            <button type="button" id="adminUnlockBtn" class="admin-action-btn">🔓 Giriş kilidini aç</button>
+            <button type="button" id="adminClearRememberedBtn" class="admin-action-btn">🧹 Yadda saxlanılanları sil</button>
+            <button type="button" id="adminResetAllUsersBtn" class="admin-action-btn danger">🗑️ İstifadəçi bazasını sıfırla</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: SİSTEM LOGLARI -->
+      <div id="adminTabLogs" class="admin-tab-content hidden">
+        <div class="admin-block">
+          <div class="admin-block-head">
+            <h4>📜 Son Sistem Hadisələri</h4>
+            <button type="button" id="adminClearLogsBtn" class="admin-action-btn danger">Logları təmizlə</button>
+          </div>
+          <div id="adminLogsList" class="admin-logs-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== ELANLARIN AXTARIŞI, FİLTRİ VƏ SİYAHISI ========== -->
+    <section class="ads-section">
+      <div class="ads-toolbar">
+        <div class="ads-view-tabs">
+          <button type="button" class="ads-view-tab active" data-view-tab="all" data-i18n="tabAllAds">📢 Bütün Elanlar</button>
+          <button type="button" id="myAdsTabBtn" class="ads-view-tab hidden" data-view-tab="mine">📌 Mənim Elanlarım</button>
+        </div>
+        <div class="ads-count-badge">
+          <span id="adsShownCount">0</span> <span data-i18n="adsCountSuffix">elan tapıldı</span>
+        </div>
+      </div>
+
+      <!-- Axtarış və Filtr Paneli -->
+      <div class="ads-filters-bar">
+        <input type="text" id="adSearchInput" class="filter-input search-input" placeholder="🔍 Başlıq, şəhər və ya açar sözlə axtar..." />
+
+        <select id="adCategoryFilter" class="filter-select">
+          <option value="all">📂 Bütün kateqoriyalar</option>
+          <option value="avto">🚗 Nəqliyyat</option>
+          <option value="emlak">🏠 Daşınmaz əmlak</option>
+          <option value="elektronika">📱 Elektronika</option>
+          <option value="xidmet">🛠️ Xidmətlər</option>
+          <option value="is">💼 İş elanları</option>
+          <option value="diger">📦 Digər</option>
+        </select>
+
+        <div class="price-range-group">
+          <input type="number" id="adMinPriceInput" class="filter-input price-input" min="0" placeholder="Min ₼" />
+          <span>—</span>
+          <input type="number" id="adMaxPriceInput" class="filter-input price-input" min="0" placeholder="Max ₼" />
+        </div>
+
+        <select id="adSortSelect" class="filter-select">
+          <option value="vipFirst">⭐ Öncə VIP elanlar</option>
+          <option value="newest">🕒 Ən yenilər</option>
+          <option value="viewsDesc">👁️ Ən çox baxılanlar</option>
+          <option value="priceAsc">💰 Qiymət: Ucuzdan bahaya</option>
+          <option value="priceDesc">💎 Qiymət: Bahadan ucuza</option>
+        </select>
+
+        <button type="button" id="resetFiltersBtn" class="filter-reset-btn" title="Filtrləri təmizlə">↺</button>
+      </div>
+
+      <!-- Elanlar Qridi -->
+      <div id="adsGrid" class="ads-grid"></div>
     </section>
   </main>
 
-  <!-- Arxa plan qaraltması -->
+  <!-- ========== YENİ ELAN / REDAKTƏ MODALI ========== -->
+  <div id="adFormModalOverlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="adFormModalTitle">➕ Yeni Elan Yerləşdir</h3>
+        <button type="button" id="closeAdFormModalBtn" class="close-btn">✕</button>
+      </div>
+
+      <form id="adEditorForm" class="modal-form">
+        <input type="hidden" id="editingAdId" />
+
+        <div class="form-group">
+          <label for="adTitleInput">Elan Başlığı *</label>
+          <input type="text" id="adTitleInput" maxlength="90" placeholder="Məs: iPhone 15 Pro Max 256GB İdeal Vəziyyətdə" required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="adCategoryInput">Kateqoriya *</label>
+            <select id="adCategoryInput" class="custom-select" required>
+              <option value="avto">🚗 Nəqliyyat</option>
+              <option value="emlak">🏠 Daşınmaz əmlak</option>
+              <option value="elektronika">📱 Elektronika</option>
+              <option value="xidmet">🛠️ Xidmətlər</option>
+              <option value="is">💼 İş elanları</option>
+              <option value="diger">📦 Digər</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="adCityInput">Şəhər / Ünvan *</label>
+            <input type="text" id="adCityInput" maxlength="40" placeholder="Məs: Bakı" required />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="adPriceInput">Qiymət *</label>
+            <input type="number" id="adPriceInput" min="0" step="0.01" placeholder="Məs: 1850" required />
+          </div>
+          <div class="form-group">
+            <label for="adCurrencyInput">Valyuta</label>
+            <select id="adCurrencyInput" class="custom-select">
+              <option value="AZN">AZN (₼)</option>
+              <option value="USD">USD ($)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adPhoneInput">Əlaqə Nömrəsi *</label>
+          <input type="text" id="adPhoneInput" maxlength="30" placeholder="Məs: +994 50 123 45 67" required />
+        </div>
+
+        <div class="form-group">
+          <label for="adImageFileInput">Şəkil Yüklə (avtomatik sıxılır) və ya link yazın</label>
+          <input type="file" id="adImageFileInput" accept="image/*" />
+          <span id="imageCompressStatus" class="compress-status hidden"></span>
+          <input type="url" id="adImageUrlInput" placeholder="https://... (isteğe bağlı şəkil linki)" style="margin-top: 0.45rem;" />
+        </div>
+
+        <div class="form-group">
+          <label for="adDescInput">Ətraflı Məlumat *</label>
+          <textarea id="adDescInput" rows="4" maxlength="1000" placeholder="Məhsul və ya xidmət haqqında ətraflı yazın..." required></textarea>
+        </div>
+
+        <button type="submit" class="primary-auth-btn" id="saveAdSubmitBtn">Elanı Paylaş</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== ELAN DETALLARI MODALI ========== -->
+  <div id="adDetailModalOverlay" class="modal-overlay">
+    <div class="modal-card detail-modal-card">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">Elan Haqqında</h3>
+        <button type="button" id="closeDetailModalBtn" class="close-btn">✕</button>
+      </div>
+      <div id="detailModalBody" class="detail-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ========== VIP ÖDƏNİŞ MODALI ========== -->
+  <div id="vipModalOverlay" class="modal-overlay">
+    <div class="modal-card vip-modal-card">
+      <div class="modal-header">
+        <h3>⭐ Elanı VIP Et</h3>
+        <button type="button" id="closeVipModalBtn" class="close-btn">✕</button>
+      </div>
+      <p class="vip-target-info">Seçilmiş elan: <strong id="vipTargetAdTitle"></strong></p>
+
+      <div class="vip-packages-section">
+        <label class="section-mini-label">1. VIP Müddəti Seçin:</label>
+        <div id="vipPackagesOptions" class="vip-packages-grid"></div>
+      </div>
+
+      <div class="vip-payment-methods">
+        <label class="section-mini-label">2. Ödəniş Üsulunu Seçin:</label>
+        <div class="vip-method-tabs">
+          <button type="button" class="vip-method-tab active" data-vip-method="card">💳 Kartla Ödəniş (Demo / Ani)</button>
+          <button type="button" class="vip-method-tab" data-vip-method="transfer">🏦 Bank Köçürməsi (Admin Təsdiqi)</button>
+        </div>
+
+        <!-- Kartla Ödəniş Formu -->
+        <form id="vipCardPayForm" class="modal-form">
+          <div class="form-group">
+            <label for="vipCardNumber">Kart nömrəsi (16 rəqəm)</label>
+            <input type="text" id="vipCardNumber" maxlength="19" placeholder="4169 7388 1234 5678" required />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="vipCardExpiry">Bitmə tarixi</label>
+              <input type="text" id="vipCardExpiry" maxlength="5" placeholder="12/28" required />
+            </div>
+            <div class="form-group">
+              <label for="vipCardCvv">CVV</label>
+              <input type="password" id="vipCardCvv" maxlength="3" placeholder="123" required />
+            </div>
+          </div>
+          <button type="submit" class="primary-auth-btn vip-pay-btn">⭐ Ödə və Dərhal VIP Et</button>
+        </form>
+
+        <!-- Bank Köçürməsi Formu -->
+        <form id="vipTransferPayForm" class="modal-form hidden">
+          <div class="bank-info-box">
+            <strong>💳 Köçürmə ediləcək hesab:</strong>
+            <p id="vipBankInfoDisplay"></p>
+          </div>
+          <div class="form-group">
+            <label for="vipTransferNote">Ödəniş qeydi / Çek kodu / Telefonunuz</label>
+            <input type="text" id="vipTransferNote" placeholder="Məs: 5 AZN köçürüldü, saat 14:20" required />
+          </div>
+          <button type="submit" class="primary-auth-btn vip-pay-btn">📩 Təsdiq üçün Adminə Göndər</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== ADMİN ÖZƏL VIP MÜDDƏTİ TƏYİN ETMƏ MODALI ========== -->
+  <div id="adminVipDaysModalOverlay" class="modal-overlay">
+    <div class="modal-card small-modal-card">
+      <div class="modal-header">
+        <h3>⏱️ VIP Müddəti Təyin Et</h3>
+        <button type="button" id="closeAdminVipDaysModalBtn" class="close-btn">✕</button>
+      </div>
+      <p class="vip-target-info">Elan: <strong id="adminVipDaysTargetTitle"></strong></p>
+      <form id="adminVipDaysForm" class="modal-form">
+        <div class="form-group">
+          <label for="adminCustomVipDaysInput">VIP müddəti (Günlə, ləğv etmək üçün 0 yazın)</label>
+          <input type="number" id="adminCustomVipDaysInput" min="0" max="3650" required />
+        </div>
+        <button type="submit" class="primary-auth-btn">Təsdiqlə və Tətbiq Et</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Arxa plan qaraltması (Ayarlar paneli üçün) -->
   <div id="overlay" class="overlay"></div>
 
-  <!-- Ayarlar Yan Paneli (Drawer) -->
+  <!-- ========== AYARLAR YAN PANELİ (DRAWER) ========== -->
   <aside id="settingsDrawer" class="settings-drawer">
     <div class="drawer-header">
       <h3 data-i18n="settingsTitle">Görünüş və Dil Ayarları</h3>
@@ -88,7 +618,6 @@
     </div>
 
     <div class="drawer-body">
-      <!-- 1. Dil Seçimi (12 Dil) -->
       <div class="setting-group">
         <label for="languageSelect" data-i18n="langLabel">🌐 Dil seçimi (12 dil)</label>
         <select id="languageSelect" class="custom-select">
@@ -107,7 +636,6 @@
         </select>
       </div>
 
-      <!-- 2. Fon Seçimi (8 İşıqlı və Canlı Mövzu) -->
       <div class="setting-group">
         <label data-i18n="bgLabel">🎨 Fon seçimi (8 tema)</label>
         <div class="theme-grid" id="themeGrid">
@@ -146,7 +674,6 @@
         </div>
       </div>
 
-      <!-- 3. Şrift Seçimi (16 Şrift) -->
       <div class="setting-group">
         <label for="fontSelect" data-i18n="fontLabel">🔤 Şrift seçimi (16 şrift)</label>
         <select id="fontSelect" class="custom-select">
@@ -169,7 +696,6 @@
         </select>
       </div>
 
-      <!-- 4. Yazıların Ölçüsü (Kiçik, Orta, Böyük) -->
       <div class="setting-group">
         <label data-i18n="sizeLabel">🔠 Yazıların ölçüsü</label>
         <div class="size-switcher">
