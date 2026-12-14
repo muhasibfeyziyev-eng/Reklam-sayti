@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reklam & Elan Platforması | Reklam Saytı</title>
 
+  <!-- Brauzer tabı üçün loqo (Favicon) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Cpath d='M18 44L30 18h6l12 26h-6.5l-2.6-6h-11.8l-2.6 6H18zm11.2-11.2h7.6L33 23.8l-3.8 9z' fill='%23ffffff'/%3E%3Ccircle cx='47' cy='18' r='5' fill='%23fde047'/%3E%3C/svg%3E" />
+
   <!-- Google və Sosial Şəbəkələr üçün SEO Meta Teqləri -->
   <meta name="description" content="Reklam, elan və xidmətlərin tanıtımı üçün çoxdilli, fərdiləşdirilə bilən veb platforma." />
   <meta name="keywords" content="reklam saytı, elan platforması, reklam yerləşdirmək, xidmət tanıtımı" />
@@ -12,9 +15,6 @@
   <meta property="og:title" content="Reklam & Elan Platforması" />
   <meta property="og:description" content="12 dil, 8 fon mövzusu, 16 şrift və 3 yazı ölçüsü dəstəyi ilə reklam platforması." />
   <meta property="og:type" content="website" />
-
-  <!-- Google Search Console üçün təsdiq teqi (lazım olsa buraya yapışdır) -->
-  <!-- <meta name="google-site-verification" content="KODUNUZU_BURAYA_YAZIN" /> -->
 
   <!-- Google Fonts: 16 fərqli şrift -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,7 +38,19 @@
   <!-- Üst Panel (Header) -->
   <header class="topbar">
     <div class="brand">
-      <span class="brand-badge">AD</span>
+      <div class="site-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0284c7" />
+              <stop offset="100%" stop-color="#2563eb" />
+            </linearGradient>
+          </defs>
+          <rect width="64" height="64" rx="16" fill="url(#logoGrad)" />
+          <path d="M17 44L29.5 17h5.5L47.5 44h-6.6l-2.7-6.2H26.3L23.6 44H17zm11.5-11.5h7.6L32.3 23.2l-3.8 9.3z" fill="#ffffff" />
+          <circle cx="48" cy="17" r="5.5" fill="#facc15" />
+        </svg>
+      </div>
       <h1 data-i18n="siteTitle">Reklam & Elan Platforması</h1>
     </div>
 

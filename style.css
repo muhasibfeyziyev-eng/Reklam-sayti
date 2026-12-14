@@ -150,13 +150,18 @@ button, select {
   gap: 0.75rem;
 }
 
-.brand-badge {
-  background: var(--accent);
-  color: #ffffff;
-  font-weight: 700;
-  padding: 0.45rem 0.75rem;
-  border-radius: 10px;
-  font-size: 1em;
+.site-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.site-logo:hover {
+  transform: scale(1.05);
 }
 
 .brand h1 {
